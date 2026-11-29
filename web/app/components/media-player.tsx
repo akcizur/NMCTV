@@ -44,6 +44,18 @@ export default function MediaPlayer({
     };
     let mpegtsPlayer: MpegTsPlayer | null = null;
     const video = videoRef.current;
+    const markReady = () => {
+      if (!disposed) setLoading(false);
+    };
+    const markVideoError = () => {
+      if (!disposed) {
+        setError(t("player.error"));
+        setLoading(false);
+      }
+    };
+    video?.addEventListener("canplay", markReady);
+    video?.addEventListener("playing", markReady);
+    video?.addEventListener("error", markVideoError);
 
     async function startPlayback() {
       if (!video) return;
@@ -162,6 +174,9 @@ export default function MediaPlayer({
       disposed = true;
       controller.abort();
       hls?.destroy();
+      video?.removeEventListener("canplay", markReady);
+      video?.removeEventListener("playing", markReady);
+      video?.removeEventListener("error", markVideoError);
       if (mpegtsPlayer) {
         mpegtsPlayer.pause();
         mpegtsPlayer.unload();
