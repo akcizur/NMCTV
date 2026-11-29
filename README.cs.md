@@ -42,8 +42,14 @@ přehrávač HLS / MPEG-TS / souborů, osobní seznam titulů a průběh sledov�
 s pokračováním. Fakturace, DRM přehrávání a veřejná hostovaná SaaS služba
 zůstávají budoucími částmi projektu.
 
-## Veřejný web projektu\n\nInformační a propagační web je publikován na https://akcizur.github.io/NMCTV/. Obsahuje úvodní stránku, odkazy na projekt, dokumentaci v češtině a angličtině a informace o projektu. GitHub Actions automaticky publikuje obsah složky `site/` po změnách sloučených do `main`; GitHub Pages nehostuje SaaS backend ani mediální streamy.\n\n## Struktura repozitáře\n
-- `site/` — statická landing page, odkazy, dokumentace a stránka O projektu pro GitHub Pages (EN/CZ).\n- `web/` — SaaS aplikace v Next.js, Reactu a TypeScriptu, API, PostgreSQL schéma,
+## Veřejný web projektu
+
+Informační a propagační web je publikován na https://akcizur.github.io/NMCTV/. Obsahuje úvodní stránku, odkazy na projekt, dokumentaci v češtině a angličtině a informace o projektu. GitHub Actions automaticky publikuje obsah složky `site/` po změnách sloučených do `main`; GitHub Pages nehostuje SaaS backend ani mediální streamy.
+
+## Struktura repozitáře
+
+- `site/` — statická landing page, odkazy, dokumentace a stránka O projektu pro GitHub Pages (EN/CZ).
+- `web/` — SaaS aplikace v Next.js, Reactu a TypeScriptu, API, PostgreSQL schéma,
   Dockerfile a dokumentace webové aplikace.
 - `compose.yaml` — lokální stack webu a PostgreSQL.
 - `composeApp/src/commonMain/kotlin/com/akcizur/nmctv/` — oddělený NMCTV
