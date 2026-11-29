@@ -310,7 +310,7 @@ export type ProviderStreamResult = {
   statusCode: number;
 };
 
-function isValidSingleByteRange(value: string): boolean {
+export function isValidProviderByteRange(value: string): boolean {
   if (!value.startsWith("bytes=") || value.length > 80) return false;
   const spec = value.slice(6);
   if (!spec || spec.includes(",")) return false;
@@ -322,7 +322,7 @@ function isValidSingleByteRange(value: string): boolean {
   const isDigits = (part: string) => !part || [...part].every((char) => char >= "0" && char <= "9");
   if (!isDigits(start) || !isDigits(end)) return false;
   if (start.length > 16 || end.length > 16) return false;
-  if (start && end && Number(start) > Number(end)) return false;
+  if (start && end && BigInt(start) > BigInt(end)) return false;
   return true;
 }
 
@@ -405,7 +405,7 @@ export async function fetchProviderStream(
   options: ProviderStreamOptions = {},
 ): Promise<ProviderStreamResult> {
   const range = options.range?.trim() || null;
-  if (range && !isValidSingleByteRange(range)) {
+  if (range && !isValidProviderByteRange(range)) {
     throw new ProviderFetchError("The requested byte range is invalid.");
   }
 
