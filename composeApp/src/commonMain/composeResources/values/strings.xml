@@ -2682,4 +2682,10 @@
     <string name="window_menu_window">Window</string>
     <string name="window_menu_close">Close Window</string>
     <string name="window_menu_minimize">Minimize</string>
+  <string name="nmctv_home_tagline">Your media experience, extended.</string>
+  <string name="nmctv_home_welcome">Welcome to NMCTV</string>
+  <string name="nmctv_home_description">This is the NMCTV extension space, built on the Nuvio multiplatform foundation. Platform-specific features and integrations can be developed here without mixing them into upstream packages.</string>
+  <string name="nmctv_home_multiplatform">Multiplatform foundation</string>
+  <string name="nmctv_home_platforms">Android · iOS · Windows · macOS · Linux</string>
+  <string name="nmctv_home_version">Version %1$s</string>
 </resources>
