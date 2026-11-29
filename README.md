@@ -33,9 +33,9 @@ also include Czech resources. More details are in web/README.md
 (Czech guide: web/README.cs.md).
 
 NMCTV includes email/password registration, secure session cookies, encrypted
-M3U/Xtream source management, channel synchronisation and an XMLTV programme
-guide. Video playback, VOD/catalogue import, billing and a public production
-deployment remain future work.
+M3U/Xtream source management, channel synchronisation, an XMLTV programme guide,
+Xtream movie/series catalogue import and a personal watchlist. Video playback,
+series episode details, billing and a public production deployment remain future work.
 
 ## Repository layout
 
