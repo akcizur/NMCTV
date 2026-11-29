@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const site = resolve(root, "site");
-const pages = ["index.html", "links.html", "docs.html", "about.html", "404.html"];\nconst sitemapPages = ["", "links.html", "docs.html", "about.html"];
+const pages = ["index.html", "links.html", "docs.html", "about.html", "404.html"];
+const sitemapPages = ["", "links.html", "docs.html", "about.html"];
 const read = (path) => readFile(resolve(site, path), "utf8");
 
 const script = await read("assets/site.js");
