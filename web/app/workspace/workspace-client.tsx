@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { LanguageSwitcher, localizeMessage, useI18n } from "@/src/lib/i18n";
 import type {
@@ -53,6 +53,8 @@ export default function WorkspaceClient({
   const [channels, setChannels] = useState<MediaChannelSummary[]>([]);
   const [guideProgrammes, setGuideProgrammes] = useState<MediaGuideProgramme[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
+  const [channelsLoadingMore, setChannelsLoadingMore] = useState(false);
+  const [channelTotal, setChannelTotal] = useState(0);
   const [guideLoading, setGuideLoading] = useState(false);
   const [channelError, setChannelError] = useState("");
   const [providerKey, setProviderKey] = useState<MediaProviderKey>("m3u");
@@ -67,54 +69,101 @@ export default function WorkspaceClient({
   const [syncingSourceId, setSyncingSourceId] = useState<string | null>(null);
   const [syncingEpgSourceId, setSyncingEpgSourceId] = useState<string | null>(null);
   const router = useRouter();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const channelRequestVersion = useRef(0);
   const { locale, t } = useI18n();
   const dateLocale = locale === "cs" ? "cs-CZ" : "en-GB";
   const sectionName = t(sectionKeys[section]);
 
   useEffect(() => {
+    function handleSearchShortcut(event: KeyboardEvent) {
+      const target = event.target;
+      const isEditing = target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
+      if (event.key === "/" && !isEditing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      } else if (event.key === "Escape" && document.activeElement === searchInputRef.current) {
+        setQuery("");
+        searchInputRef.current?.blur();
+      }
+    }
+
+    window.addEventListener("keydown", handleSearchShortcut);
+    return () => window.removeEventListener("keydown", handleSearchShortcut);
+  }, []);
+  useEffect(() => {
     if (section !== "Live TV") return;
 
     const controller = new AbortController();
-    async function loadChannels() {
-      setChannelsLoading(true);
-      setGuideLoading(true);
-      setChannelError("");
-      try {
-        const [channelResponse, guideResponse] = await Promise.all([
-          fetch("/api/channels?limit=500", {
-            signal: controller.signal,
-            cache: "no-store",
-          }),
-          fetch("/api/guide", {
-            signal: controller.signal,
-            cache: "no-store",
-          }),
-        ]);
-        const channelResult = await channelResponse.json() as { channels?: MediaChannelSummary[]; error?: string };
-        if (!channelResponse.ok) throw new Error(localizeMessage(channelResult.error || t("error.channelLoad"), locale));
-        setChannels(channelResult.channels ?? []);
+    const requestVersion = ++channelRequestVersion.current;
+    setChannelsLoading(true);
+    setChannelError("");
+    setChannels([]);
+    setChannelTotal(0);
 
-        if (guideResponse.ok) {
-          const guideResult = await guideResponse.json() as { programmes?: MediaGuideProgramme[] };
-          setGuideProgrammes(guideResult.programmes ?? []);
-        } else {
-          setGuideProgrammes([]);
-        }
+    async function loadChannels() {
+      const parameters = new URLSearchParams({ limit: "500", offset: "0" });
+      if (query.trim()) parameters.set("q", query.trim());
+
+      try {
+        const response = await fetch("/api/channels?" + parameters.toString(), {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const result = await response.json() as {
+          channels?: MediaChannelSummary[];
+          total?: number;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error || t("error.channelLoad"));
+        if (controller.signal.aborted || requestVersion !== channelRequestVersion.current) return;
+        setChannels(result.channels ?? []);
+        setChannelTotal(result.total ?? (result.channels ?? []).length);
       } catch (error) {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || requestVersion !== channelRequestVersion.current) return;
         setChannelError(localizeMessage(error instanceof Error ? error.message : t("error.channelLoad"), locale));
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && requestVersion === channelRequestVersion.current) {
           setChannelsLoading(false);
-          setGuideLoading(false);
         }
       }
     }
 
-    void loadChannels();
+    const debounce = window.setTimeout(() => void loadChannels(), query.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(debounce);
+      controller.abort();
+      channelRequestVersion.current += 1;
+    };
+  }, [section, query, locale, t]);
+
+  useEffect(() => {
+    if (section !== "Live TV") return;
+
+    const controller = new AbortController();
+    setGuideLoading(true);
+    async function loadGuide() {
+      try {
+        const response = await fetch("/api/guide", { signal: controller.signal, cache: "no-store" });
+        if (response.ok) {
+          const result = await response.json() as { programmes?: MediaGuideProgramme[] };
+          if (!controller.signal.aborted) setGuideProgrammes(result.programmes ?? []);
+        } else if (!controller.signal.aborted) {
+          setGuideProgrammes([]);
+        }
+      } catch {
+        if (!controller.signal.aborted) setGuideProgrammes([]);
+      } finally {
+        if (!controller.signal.aborted) setGuideLoading(false);
+      }
+    }
+
+    void loadGuide();
     return () => controller.abort();
   }, [section]);
-
   async function signOut() {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
@@ -212,9 +261,17 @@ export default function WorkspaceClient({
       setSourceNotice(t("sources.syncSuccess").replace("{count}", String(result.imported ?? 0)).replace("{name}", source.displayName));
       setGuideProgrammes((current) => current.filter((programme) => programme.sourceId !== source.id));
       if (section === "Live TV") {
-        const channelResponse = await fetch("/api/channels?limit=500", { cache: "no-store" });
-        const channelResult = await channelResponse.json() as { channels?: MediaChannelSummary[] };
-        if (channelResponse.ok) setChannels(channelResult.channels ?? []);
+        const parameters = new URLSearchParams({ limit: "500", offset: "0" });
+        if (query.trim()) parameters.set("q", query.trim());
+        const channelResponse = await fetch("/api/channels?" + parameters.toString(), { cache: "no-store" });
+        const channelResult = await channelResponse.json() as {
+          channels?: MediaChannelSummary[];
+          total?: number;
+        };
+        if (channelResponse.ok) {
+          setChannels(channelResult.channels ?? []);
+          setChannelTotal(channelResult.total ?? (channelResult.channels ?? []).length);
+        }
       }
     } catch {
       setSourceError(t("error.provider"));
@@ -223,6 +280,34 @@ export default function WorkspaceClient({
     }
   }
 
+  async function loadMoreChannels() {
+    if (channelsLoadingMore || channelsLoading || channels.length >= channelTotal) return;
+
+    const requestVersion = channelRequestVersion.current;
+    const parameters = new URLSearchParams({ limit: "500", offset: String(channels.length) });
+    if (query.trim()) parameters.set("q", query.trim());
+
+    setChannelsLoadingMore(true);
+    try {
+      const response = await fetch("/api/channels?" + parameters.toString(), { cache: "no-store" });
+      const result = await response.json() as {
+        channels?: MediaChannelSummary[];
+        total?: number;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error || t("error.channelLoad"));
+      if (requestVersion !== channelRequestVersion.current) return;
+      const nextChannels = result.channels ?? [];
+      setChannels((current) => [...current, ...nextChannels]);
+      setChannelTotal(result.total ?? channelTotal);
+    } catch (error) {
+      if (requestVersion === channelRequestVersion.current) {
+        setChannelError(localizeMessage(error instanceof Error ? error.message : t("error.channelLoad"), locale));
+      }
+    } finally {
+      setChannelsLoadingMore(false);
+    }
+  }
   async function syncEpgSource(source: MediaSourceSummary) {
     setSourceError("");
     setSourceNotice("");
@@ -278,13 +363,7 @@ export default function WorkspaceClient({
     );
   }, [query, locale, t]);
 
-  const filteredChannels = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US");
-    if (!normalized) return channels;
-    return channels.filter((channel) =>
-      `${channel.title} ${channel.groupTitle} ${channel.sourceName}`.toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US").includes(normalized),
-    );
-  }, [channels, query, locale]);
+  const filteredChannels = channels;
 
   const guideByChannel = useMemo(() => {
     const now = Date.now();
@@ -353,6 +432,8 @@ export default function WorkspaceClient({
               <span aria-hidden="true">⌕</span>
               <input
                 aria-label={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterAreas")}
+                ref={searchInputRef}
+                aria-keyshortcuts="/"
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterSpace")}
                 value={query}
@@ -369,7 +450,7 @@ export default function WorkspaceClient({
           </div>
         </header>
 
-        {section === "Overview" || section === "Discover" ? (
+        {section === "Overview" ? (
           <>
             <section className="workspace-intro">
               <div>
@@ -391,21 +472,22 @@ export default function WorkspaceClient({
 
             <div className="destination-list">
               {filteredAreas.map((area, index) => {
-                const configured = area.name === "Live TV"
-                  ? totalImportedChannels > 0
-                  : sources.some((source) => source.enabled && source.providerKey === "xtream");
+                const configured = area.name === "Live TV" && totalImportedChannels > 0;
+                const areaStatus = area.name === "Live TV"
+                  ? (configured ? t("workspace.contentImported") : t("workspace.noContent"))
+                  : t("workspace.comingSoon");
                 return (
                   <button
                     className="destination-row"
                     key={area.name}
-                    onClick={() => setSection(area.name === "Live TV" ? "Live TV" : "My library")}
+                    onClick={() => setSection(area.name === "Live TV" ? "Live TV" : "Discover")}
                     type="button"
                   >
                     <span className="destination-index">{String(index + 1).padStart(2, "0")}</span>
                     <span className="destination-copy">
                       <strong>{t(area.nameKey)}</strong><small>{t(area.detailKey)}</small>
                     </span>
-                    <span className="destination-state">{configured ? t("workspace.contentImported") : t("workspace.noContent")}</span>
+                    <span className="destination-state">{areaStatus}</span>
                     <span className="feature-arrow" aria-hidden="true">↗</span>
                   </button>
                 );
@@ -415,6 +497,13 @@ export default function WorkspaceClient({
               )}
             </div>
           </>
+        ) : section === "Discover" ? (
+          <section className="empty-workspace">
+            <p className="eyebrow">{t("empty.foundation")}</p>
+            <h2>{t("empty.discoverTitle")}</h2>
+            <p>{t("empty.discoverCopy")}</p>
+            <span className="status-line"><i aria-hidden="true" />{t("empty.pending")}</span>
+          </section>
         ) : section === "Sources" ? (
           <section className="source-manager">
             <div className="source-heading">
@@ -597,7 +686,7 @@ export default function WorkspaceClient({
                 <p className="eyebrow">{t("live.imported")}</p>
                 <h2>{t("workspace.liveTv")}</h2>
               </div>
-              <span className="muted-count">{t("live.shownTotal").replace("{shown}", String(filteredChannels.length)).replace("{total}", String(totalImportedChannels))}</span>
+              <span className="muted-count">{t("live.shownTotal").replace("{shown}", String(filteredChannels.length)).replace("{total}", String(channelTotal))}</span>
             </div>
 
             <div className="channel-toolbar">
@@ -649,6 +738,18 @@ export default function WorkspaceClient({
                   </div>
                   );
                 })}
+              </div>
+            )}
+            {!channelsLoading && channels.length < channelTotal && (
+              <div className="channel-load-more">
+                <button
+                  className="pill-button pill-button-quiet source-action"
+                  disabled={channelsLoadingMore}
+                  onClick={() => void loadMoreChannels()}
+                  type="button"
+                >
+                  {channelsLoadingMore ? t("live.loading") : t("live.loadMore")}
+                </button>
               </div>
             )}
           </section>
