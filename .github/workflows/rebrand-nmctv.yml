@@ -1,0 +1,533 @@
+name: NMCTV rebrand bootstrap
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/rebrand-nmctv.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rebrand:
+    name: Apply NMCTV identity and navigation
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout imported upstream source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          submodules: recursive
+          lfs: true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configure remotes and working branch
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git remote add upstream https://github.com/NuvioMedia/NuvioDesktop.git
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH_HEADER"
+          git checkout -B nmctv-init origin/main
+          git submodule sync --recursive
+          git submodule update --init --recursive
+
+      - name: Rebrand and add NMCTV extension
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path(".").resolve()
+
+          def read(path):
+              return (root / path).read_text(encoding="utf-8")
+
+          def write(path, content):
+              (root / path).write_text(content, encoding="utf-8")
+
+          def replace_once(path, old, new):
+              content = read(path)
+              count = content.count(old)
+              if count == 0 and new in content:
+                  return
+              if count != 1:
+                  raise SystemExit(f"{path}: expected one occurrence, found {count}: {old!r}")
+              write(path, content.replace(old, new, 1))
+
+          # Root project identity.
+          replace_once(
+              "settings.gradle.kts",
+              'rootProject.name = "Nuvio"',
+              'rootProject.name = "NMCTV"',
+          )
+
+          # Android application id and variant ids.
+          android_build = read("androidApp/build.gradle.kts")
+          android_build = android_build.replace(
+              'applicationId = "com.nuvio.app"',
+              'applicationId = "com.akcizur.nmctv"',
+          )
+          android_build = android_build.replace(
+              'variant.applicationId.set("com.nuviodebug.com")',
+              'variant.applicationId.set("com.akcizur.nmctv")',
+          )
+          if 'applicationId = "com.akcizur.nmctv"' not in android_build:
+              raise SystemExit("Android applicationId was not updated")
+          write("androidApp/build.gradle.kts", android_build)
+
+          # Localized application-name resources.
+          strings_changed = 0
+          for resource in root.rglob("strings.xml"):
+              content = resource.read_text(encoding="utf-8")
+              updated, count = re.subn(
+                  r'(<string\b[^>]*\bname="(?:app_name|app_brand_name)"[^>]*>).*?(</string>)',
+                  r'\1NMCTV\2',
+                  content,
+                  flags=re.DOTALL,
+              )
+              if count:
+                  resource.write_text(updated, encoding="utf-8")
+                  strings_changed += count
+          if strings_changed == 0:
+              raise SystemExit("No app_name/app_brand_name resources were found")
+
+          # Desktop distribution identity.
+          replace_once(
+              "composeApp/build.gradle.kts",
+              'packageName = "Nuvio"',
+              'packageName = "NMCTV"',
+          )
+          replace_once(
+              "composeApp/build.gradle.kts",
+              "packageVersion = desktopReleasePackageVersion",
+              'packageVersion = "1.0.0"',
+          )
+          replace_once(
+              "composeApp/src/desktopMain/kotlin/com/nuvio/app/Main.kt",
+              'title = if (smokePlayerUrl == null) "Nuvio" else "Nuvio Player Smoke"',
+              'title = if (smokePlayerUrl == null) "NMCTV" else "NMCTV Player Smoke"',
+          )
+
+          # iOS product and bundle identity. Keep the existing deep-link schemes
+          # so upstream OAuth and third-party integrations remain compatible.
+          config_path = "iosApp/Configuration/Config.xcconfig"
+          config = read(config_path)
+          config = config.replace("PRODUCT_NAME=Nuvio", "PRODUCT_NAME=NMCTV")
+          config = config.replace(
+              "PRODUCT_BUNDLE_IDENTIFIER=com.nuvio.app.Nuvio$(TEAM_ID)",
+              "PRODUCT_BUNDLE_IDENTIFIER=com.akcizur.nmctv",
+          )
+          if "PRODUCT_NAME=NMCTV" not in config or "PRODUCT_BUNDLE_IDENTIFIER=com.akcizur.nmctv" not in config:
+              raise SystemExit("iOS Config.xcconfig identity update failed")
+          write(config_path, config)
+
+          plist_path = "iosApp/iosApp/Info.plist"
+          plist = read(plist_path)
+          if "<key>CFBundleDisplayName</key>" not in plist:
+              plist = plist.replace(
+                  "<dict>",
+                  "<dict>\n\t<key>CFBundleDisplayName</key>\n\t<string>NMCTV</string>",
+                  1,
+              )
+          plist = plist.replace(
+              "<string>com.nuvio.app.auth</string>",
+              "<string>com.akcizur.nmctv.auth</string>",
+          )
+          plist = plist.replace(
+              "Nuvio connects to media servers on your local network.",
+              "NMCTV connects to media servers on your local network.",
+          )
+          write(plist_path, plist)
+
+          # Isolated NMCTV extension namespace.
+          package_root = Path("composeApp/src/commonMain/kotlin/com/akcizur/nmctv")
+          for folder in ("config", "data", "ui"):
+              (package_root / folder).mkdir(parents=True, exist_ok=True)
+          (package_root / "data/.gitkeep").write_text("", encoding="utf-8")
+
+          write(
+              "composeApp/src/commonMain/kotlin/com/akcizur/nmctv/config/NmctvConfig.kt",
+              """package com.akcizur.nmctv.config
+
+          object NmctvConfig {
+              const val APP_NAME = "NMCTV"
+              const val VERSION = "1.0.0"
+              const val REPO_URL = "https://github.com/akcizur/NMCTV"
+          }
+          """,
+          )
+
+          write(
+              "composeApp/src/commonMain/kotlin/com/akcizur/nmctv/ui/NmctvHomeScreen.kt",
+              """package com.akcizur.nmctv.ui
+
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.Arrangement
+          import androidx.compose.foundation.layout.Column
+          import androidx.compose.foundation.layout.Spacer
+          import androidx.compose.foundation.layout.fillMaxSize
+          import androidx.compose.foundation.layout.fillMaxWidth
+          import androidx.compose.foundation.layout.height
+          import androidx.compose.foundation.layout.padding
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.MaterialTheme
+          import androidx.compose.material3.Surface
+          import androidx.compose.material3.Text
+          import androidx.compose.runtime.Composable
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.unit.dp
+          import com.akcizur.nmctv.config.NmctvConfig
+
+          @Composable
+          fun NmctvHomeScreen(modifier: Modifier = Modifier) {
+              val colors = MaterialTheme.colorScheme
+
+              Column(
+                  modifier = modifier
+                      .fillMaxSize()
+                      .background(colors.background)
+                      .verticalScroll(rememberScrollState())
+                      .padding(28.dp),
+                  verticalArrangement = Arrangement.spacedBy(26.dp),
+              ) {
+                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                      Text(
+                          text = NmctvConfig.APP_NAME,
+                          style = MaterialTheme.typography.displaySmall,
+                          color = colors.onBackground,
+                      )
+                      Text(
+                          text = "Your media experience, extended.",
+                          style = MaterialTheme.typography.titleMedium,
+                          color = colors.onSurfaceVariant,
+                      )
+                  }
+
+                  Surface(
+                      modifier = Modifier.fillMaxWidth(),
+                      color = colors.surfaceVariant,
+                      shape = MaterialTheme.shapes.extraLarge,
+                  ) {
+                      Column(
+                          modifier = Modifier.padding(24.dp),
+                          verticalArrangement = Arrangement.spacedBy(12.dp),
+                      ) {
+                          Text(
+                              text = "Welcome to NMCTV",
+                              style = MaterialTheme.typography.headlineSmall,
+                              color = colors.onSurface,
+                          )
+                          Text(
+                              text = "This is the NMCTV extension space, built on the Nuvio multiplatform foundation. Platform-specific features and integrations can be developed here without mixing them into upstream packages.",
+                              style = MaterialTheme.typography.bodyLarge,
+                              color = colors.onSurfaceVariant,
+                          )
+                      }
+                  }
+
+                  Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                      Text(
+                          text = "Multiplatform foundation",
+                          style = MaterialTheme.typography.titleMedium,
+                          color = colors.onSurface,
+                      )
+                      Text(
+                          text = "Android · iOS · Windows · macOS · Linux",
+                          style = MaterialTheme.typography.bodyMedium,
+                          color = colors.onSurfaceVariant,
+                      )
+                  }
+
+                  Spacer(modifier = Modifier.height(2.dp))
+                  Text(
+                      text = "Version \${NmctvConfig.VERSION}",
+                      style = MaterialTheme.typography.labelMedium,
+                      color = colors.onSurfaceVariant,
+                  )
+                  Text(
+                      text = NmctvConfig.REPO_URL,
+                      style = MaterialTheme.typography.labelMedium,
+                      color = colors.onSurfaceVariant,
+                  )
+              }
+          }
+          """,
+          )
+
+          # Compose tab model and iOS native-tab bridge.
+          replace_once(
+              "composeApp/src/commonMain/kotlin/com/nuvio/app/AppScreenTab.kt",
+              "    Library,\n    Settings,",
+              "    Library,\n    Nmctv,\n    Settings,",
+          )
+          replace_once(
+              "composeApp/src/commonMain/kotlin/com/nuvio/app/AppScreenTab.kt",
+              "    AppScreenTab.Library -> NativeNavigationTab.Library\n    AppScreenTab.Settings -> NativeNavigationTab.Settings",
+              "    AppScreenTab.Library -> NativeNavigationTab.Library\n    AppScreenTab.Nmctv -> NativeNavigationTab.Nmctv\n    AppScreenTab.Settings -> NativeNavigationTab.Settings",
+          )
+          replace_once(
+              "composeApp/src/commonMain/kotlin/com/nuvio/app/AppScreenTab.kt",
+              "    NativeNavigationTab.Library -> AppScreenTab.Library\n    NativeNavigationTab.Settings -> AppScreenTab.Settings",
+              "    NativeNavigationTab.Library -> AppScreenTab.Library\n    NativeNavigationTab.Nmctv -> AppScreenTab.Nmctv\n    NativeNavigationTab.Settings -> AppScreenTab.Settings",
+          )
+          replace_once(
+              "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/NativeTabBridge.kt",
+              "    Library,\n    Settings,",
+              "    Library,\n    Nmctv,\n    Settings,",
+          )
+
+          # NMCTV screen in the root tab host.
+          app_shell_path = "composeApp/src/commonMain/kotlin/com/nuvio/app/AppShellComponents.kt"
+          app_shell = read(app_shell_path)
+          if "import androidx.compose.material.icons.filled.Tv" not in app_shell:
+              app_shell = app_shell.replace(
+                  "import androidx.compose.material.icons.filled.Home\n",
+                  "import androidx.compose.material.icons.filled.Home\nimport androidx.compose.material.icons.filled.Tv\n",
+                  1,
+              )
+          if "import com.akcizur.nmctv.ui.NmctvHomeScreen" not in app_shell:
+              app_shell = app_shell.replace(
+                  "import com.nuvio.app.features.home.HomeScreen\n",
+                  "import com.nuvio.app.features.home.HomeScreen\nimport com.akcizur.nmctv.ui.NmctvHomeScreen\n",
+                  1,
+              )
+          settings_branch = "            AppScreenTab.Settings -> {\n                SettingsScreen("
+          if settings_branch not in app_shell and "AppScreenTab.Nmctv -> NmctvHomeScreen" not in app_shell:
+              raise SystemExit("Could not locate AppTabHost Settings branch")
+          if "AppScreenTab.Nmctv -> NmctvHomeScreen" not in app_shell:
+              app_shell = app_shell.replace(
+                  settings_branch,
+                  "            AppScreenTab.Nmctv -> NmctvHomeScreen(modifier = contentModifier)\n\n" + settings_branch,
+                  1,
+              )
+
+          # Insert the TV pill immediately before the existing tablet Settings pill.
+          if "focusId = \"top_nav_nmctv\"" not in app_shell:
+              settings_label = "label = stringResource(Res.string.compose_nav_settings),"
+              if app_shell.count(settings_label) != 1:
+                  raise SystemExit("Could not locate unique tablet Settings label")
+              label_index = app_shell.index(settings_label)
+              item_index = app_shell.rfind("TabletTopPillItem(", 0, label_index)
+              if item_index < 0:
+                  raise SystemExit("Could not locate tablet Settings item")
+              line_start = app_shell.rfind("\n", 0, item_index) + 1
+              top_nav_item = """                    TabletTopPillItem(
+                        label = "NMCTV",
+                        selected = selectedTab == AppScreenTab.Nmctv,
+                        focusId = "top_nav_nmctv",
+                        onClick = { onTabSelected(AppScreenTab.Nmctv) },
+                        labelFraction = labelFraction,
+                        pillHeight = pillHeight,
+                        expandedHorizontalPadding = expandedHorizontalPadding,
+                        collapsedHorizontalPadding = iconCollapsedPadding,
+                        textStyle = labelTextStyle,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Tv,
+                                contentDescription = "NMCTV",
+                                modifier = Modifier.size(navIconSize),
+                                tint = if (selectedTab == AppScreenTab.Nmctv) {
+                                    tokens.colors.textPrimary
+                                } else {
+                                    Color.White.copy(alpha = 0.70f)
+                                },
+                            )
+                        },
+                    )
+          """
+              app_shell = app_shell[:line_start] + top_nav_item + app_shell[line_start:]
+
+          # Insert NMCTV into the desktop navigation rail.
+          if 'id = "sidebar_nmctv"' not in app_shell:
+              sidebar_label = 'id = "sidebar_settings",'
+              if app_shell.count(sidebar_label) != 1:
+                  raise SystemExit("Could not locate unique desktop Settings item")
+              label_index = app_shell.index(sidebar_label)
+              item_index = app_shell.rfind("DesktopSidebarItem(", 0, label_index)
+              line_start = app_shell.rfind("\n", 0, item_index) + 1
+              sidebar_item = """                DesktopSidebarItem(
+                    id = "sidebar_nmctv",
+                    label = "NMCTV",
+                    selected = selectedTab == AppScreenTab.Nmctv,
+                    expanded = sidebarExpanded,
+                    onClick = { selectTab(AppScreenTab.Nmctv) },
+                ) { color ->
+                    Icon(
+                        imageVector = Icons.Default.Tv,
+                        contentDescription = "NMCTV",
+                        modifier = Modifier.size(DesktopSidebarIconSize),
+                        tint = color,
+                    )
+                }
+          """
+              app_shell = app_shell[:line_start] + sidebar_item + app_shell[line_start:]
+          write(app_shell_path, app_shell)
+
+          # Floating top/bottom navigation.
+          tabs_path = "composeApp/src/commonMain/kotlin/com/nuvio/app/MainTabsDestination.kt"
+          tabs = read(tabs_path)
+          if "import androidx.compose.material.icons.filled.Tv" not in tabs:
+              tabs = tabs.replace(
+                  "import androidx.compose.material.icons.filled.Home\n",
+                  "import androidx.compose.material.icons.filled.Home\nimport androidx.compose.material.icons.filled.Tv\n",
+                  1,
+              )
+
+          floating_label = "label = stringResource(Res.string.compose_nav_library),"
+          if "label = \"NMCTV\"" not in tabs:
+              label_index = tabs.index(floating_label)
+              item_index = tabs.rfind("FloatingNavigationItem(", 0, label_index)
+              line_start = tabs.rfind("\n", 0, item_index) + 1
+              floating_item = """                FloatingNavigationItem(
+                    selected = selectedTab == AppScreenTab.Nmctv,
+                    onClick = { onTabSelected(AppScreenTab.Nmctv) },
+                    icon = Icons.Default.Tv,
+                    label = "NMCTV",
+                ),
+          """
+              tabs = tabs[:line_start] + tabs[line_start:label_index] if False else tabs
+              # Find the end of the Library item and insert after its closing line.
+              library_close = tabs.index("                ),", label_index)
+              insert_at = library_close + len("                ),")
+              tabs = tabs[:insert_at] + "\n" + floating_item.rstrip() + tabs[insert_at:]
+
+          if "contentDescription = \"NMCTV\"" not in tabs:
+              classic_label = "contentDescription = stringResource(Res.string.compose_nav_library),"
+              label_index = tabs.index(classic_label)
+              item_index = tabs.rfind("NavItem(", 0, label_index)
+              line_start = tabs.rfind("\n", 0, item_index) + 1
+              classic_item = """                        NavItem(
+                            selected = selectedTab == AppScreenTab.Nmctv,
+                            onClick = { onTabSelected(AppScreenTab.Nmctv) },
+                            icon = Icons.Default.Tv,
+                            contentDescription = "NMCTV",
+                        )
+          """
+              close_index = tabs.index("                        )", label_index)
+              close_end = close_index + len("                        )")
+              tabs = tabs[:close_end] + "\n" + classic_item.rstrip() + tabs[close_end:]
+          write(tabs_path, tabs)
+
+          # Root tab click behavior and controller navigation focus.
+          main_content_path = "composeApp/src/commonMain/kotlin/com/nuvio/app/MainAppContent.kt"
+          main_content = read(main_content_path)
+          replace_once(
+              main_content_path,
+              "            AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)\n            AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)",
+              "            AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)\n            AppScreenTab.Nmctv -> Unit\n            AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)",
+          )
+          replace_once(
+              main_content_path,
+              '                            AppScreenTab.Library -> "library"\n                            AppScreenTab.Settings -> "settings"',
+              '                            AppScreenTab.Library -> "library"\n                            AppScreenTab.Nmctv -> "nmctv"\n                            AppScreenTab.Settings -> "settings"',
+          )
+
+          # Native SwiftUI iOS tab with a separate navigation coordinator.
+          swift_path = "iosApp/iosApp/ContentView.swift"
+          replace_once(
+              swift_path,
+              '    case library = "Library"\n    case settings = "Settings"',
+              '    case library = "Library"\n    case nmctv = "Nmctv"\n    case settings = "Settings"',
+          )
+          replace_once(
+              swift_path,
+              '    var fallbackTitle: String {\n        String(localized: String.LocalizationValue(rawValue))\n    }',
+              '    var fallbackTitle: String {\n        if self == .nmctv { return "NMCTV" }\n        return String(localized: String.LocalizationValue(rawValue))\n    }',
+          )
+          replace_once(
+              swift_path,
+              '        case "library": return .library\n        case "settings", "profile": return .settings',
+              '        case "library": return .library\n        case "nmctv": return .nmctv\n        case "settings", "profile": return .settings',
+          )
+          replace_once(
+              swift_path,
+              '        case .library: return "NuvioTabLibrary"\n        case .settings: return "NuvioTabProfile"',
+              '        case .library: return "NuvioTabLibrary"\n        case .nmctv: return "NMCTVTab"\n        case .settings: return "NuvioTabProfile"',
+          )
+          replace_once(
+              swift_path,
+              '        case .library: return "rectangle.stack.fill"\n        case .settings: return "person.crop.circle.fill"',
+              '        case .library: return "rectangle.stack.fill"\n        case .nmctv: return "tv.fill"\n        case .settings: return "person.crop.circle.fill"',
+          )
+          replace_once(
+              swift_path,
+              '    let libraryCoordinator = TabNavigationCoordinator()\n    let settingsCoordinator = TabNavigationCoordinator()',
+              '    let libraryCoordinator = TabNavigationCoordinator()\n    let nmctvCoordinator = TabNavigationCoordinator()\n    let settingsCoordinator = TabNavigationCoordinator()',
+          )
+          replace_once(
+              swift_path,
+              '        [homeCoordinator, searchCoordinator, libraryCoordinator, settingsCoordinator]',
+              '        [homeCoordinator, searchCoordinator, libraryCoordinator, nmctvCoordinator, settingsCoordinator]',
+          )
+          replace_once(
+              swift_path,
+              '        case .library: return libraryCoordinator\n        case .settings: return settingsCoordinator',
+              '        case .library: return libraryCoordinator\n        case .nmctv: return nmctvCoordinator\n        case .settings: return settingsCoordinator',
+          )
+
+          # Primary product documentation: the SaaS web app lives separately from KMP.
+          write(
+              "README.md",
+              """# NMCTV
+
+          NMCTV is a web-first media SaaS platform, with Kotlin Multiplatform clients
+          retained as a secondary/native application layer.
+
+          ## Primary product: NMCTV Web
+
+          The online product lives in the web application under web/. It uses Next.js,
+          React and TypeScript and is designed to run on a Node.js server.
+
+          ## Native foundation
+
+          The Kotlin Multiplatform / Compose Multiplatform project is retained from
+          NuvioDesktop for Android, iOS, Windows, macOS and Linux clients. The upstream
+          project does not declare a JavaScript or WebAssembly target; the SaaS web app
+          is kept in its own application instead of being forced into the desktop build.
+
+          NMCTV-specific shared Kotlin code is isolated under
+          composeApp/src/commonMain/kotlin/com/akcizur/nmctv/.
+
+          ## Upstream and license
+
+          NMCTV is a derivative work based on
+          https://github.com/NuvioMedia/NuvioDesktop
+
+          Original upstream source, the MPVKit submodule and applicable notices are
+          retained. This repository is distributed under the GNU General Public
+          License v3.0 (GPL-3.0). See LICENSE for the full text.
+
+          The upstream project is alpha software; this fork inherits its technical
+          limitations and applicable notices.
+          """,
+          )
+
+          print(f"NMCTV patches applied. Updated {strings_changed} app name/brand resources.")
+          PY
+
+      - name: Verify Kotlin Desktop compilation
+        run: ./gradlew --no-daemon :composeApp:compileKotlinDesktop
+
+      - name: Commit and push NMCTV development branch
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH_HEADER"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: initial NMCTV fork setup, rebranding and navigation tab"
+          git push --set-upstream origin nmctv-init
