@@ -311,6 +311,34 @@ h1, h2, h3, p { margin-top: 0; }
 }
 
 
+/* Source-backed catalogue and personal library */
+.catalogue-browser { width:100%; max-width:1040px; }
+.catalogue-browser .source-heading { padding-top:22px; }
+.media-type-switch { display:flex; gap:6px; margin:20px 0 2px; }
+.catalogue-hint { margin:14px 0 24px; }
+.catalogue-empty { min-height:280px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; border-top:1px solid var(--line); }
+.catalogue-empty h3 { max-width:650px; margin:12px 0 8px; font-size:clamp(28px,4vw,42px); line-height:1.08; letter-spacing:-.06em; font-weight:550; }
+.catalogue-empty > p:not(.eyebrow) { max-width:540px; color:var(--muted); font-size:12px; line-height:1.8; }
+.media-list { border-top:1px solid var(--line); }
+.media-row { display:grid; grid-template-columns:58px minmax(0,1fr) auto; align-items:center; gap:16px; min-height:112px; padding:14px 4px; border-bottom:1px solid var(--line); }
+.media-poster { position:relative; display:grid; width:58px; height:84px; place-items:center; overflow:hidden; border:1px solid var(--line); border-radius:10px; background:#141820; color:#b6bdc8; font-size:19px; font-weight:600; }
+.media-poster img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.media-row-copy { display:grid; min-width:0; gap:6px; }
+.media-row-title { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.media-row-title strong { color:var(--text); font-size:14px; font-weight:550; letter-spacing:-.025em; }
+.media-row-title > span { color:#858c98; font-size:8px; letter-spacing:.14em; }
+.media-row-copy > small { color:#858c98; font-size:10px; line-height:1.5; }
+.media-row-copy > p { display:-webkit-box; max-width:700px; margin:0; overflow:hidden; color:var(--muted); font-size:11px; line-height:1.65; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.media-row-actions { display:flex; align-items:center; justify-content:flex-end; }
+@media (max-width:760px) {
+  .source-row-actions { flex-wrap:wrap; }
+  .media-row { grid-template-columns:48px minmax(0,1fr); align-items:start; gap:12px; }
+  .media-poster { width:48px; height:70px; border-radius:8px; }
+  .media-row-copy { padding-top:2px; }
+  .media-row-actions { grid-column:2; justify-content:flex-start; }
+  .media-row-actions .source-action { min-height:32px; }
+}
+
 /* Persistent English / Czech locale switch */
 .topbar-actions { display:flex; align-items:center; gap:12px; }
 .locale-switch {
