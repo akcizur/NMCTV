@@ -36,9 +36,10 @@ aplikace pro Android, iOS SwiftUI obal a widget stahování. Podrobnosti jsou
 v [web/README.md](web/README.md) a [českém webovém průvodci](web/README.cs.md).
 
 NMCTV obsahuje registraci a přihlášení e-mailem a heslem, bezpečné session
-cookies, šifrovanou správu M3U/Xtream zdrojů, synchronizaci seznamu kanálů
-a XMLTV televizní program. Video přehrávání, import VOD katalogu, fakturace
-a veřejné produkční nasazení zatím nejsou hotové.
+cookies, šifrovanou správu M3U/Xtream zdrojů, synchronizaci kanálů, XMLTV
+televizní program, import Xtream katalogu filmů a seriálů a osobní knihovnu.
+Přehrávání videa, detaily epizod seriálů, fakturace a veřejné produkční
+nasazení zatím nejsou hotové.
 
 ## Struktura repozitáře
 
