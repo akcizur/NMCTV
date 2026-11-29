@@ -683,14 +683,14 @@ export default function WorkspaceClient({
             <h1>{sectionName}</h1>
           </div>
           <div className="workspace-tools">
-            <label className="search-field" aria-label={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterAreas")}>
+            <label className="search-field" aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterAreas")}>
               <span aria-hidden="true">⌕</span>
               <input
-                aria-label={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterAreas")}
+                aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterAreas")}
                 ref={searchInputRef}
                 aria-keyshortcuts="/"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterSpace")}
+                placeholder={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterSpace")}
                 value={query}
               />
               <kbd>/</kbd>
@@ -753,11 +753,138 @@ export default function WorkspaceClient({
             </div>
           </>
         ) : section === "Discover" ? (
-          <section className="empty-workspace">
-            <p className="eyebrow">{t("empty.foundation")}</p>
-            <h2>{t("empty.discoverTitle")}</h2>
-            <p>{t("empty.discoverCopy")}</p>
-            <span className="status-line"><i aria-hidden="true" />{t("empty.pending")}</span>
+          <section className="catalogue-browser">
+            <div className="source-heading">
+              <div>
+                <p className="eyebrow">{t("empty.foundation")}</p>
+                <h2>{catalogueType === "movie" ? t("catalogue.movies") : t("catalogue.series")}</h2>
+              </div>
+              <span className="muted-count">{t("catalogue.shown").replace("{shown}", String(catalogueItems.length)).replace("{total}", String(catalogueTotal))}</span>
+            </div>
+            <div className="media-type-switch" role="group" aria-label={t("workspace.mediaAreas")}>
+              <button
+                className={catalogueType === "movie" ? "source-provider-button source-provider-active" : "source-provider-button"}
+                type="button"
+                aria-pressed={catalogueType === "movie"}
+                onClick={() => setCatalogueType("movie")}
+              >
+                {t("catalogue.movies")}
+              </button>
+              <button
+                className={catalogueType === "series" ? "source-provider-button source-provider-active" : "source-provider-button"}
+                type="button"
+                aria-pressed={catalogueType === "series"}
+                onClick={() => setCatalogueType("series")}
+              >
+                {t("catalogue.series")}
+              </button>
+            </div>
+            <p className="source-description catalogue-hint">{t("catalogue.importHint")}</p>
+            {catalogueError && <p className="auth-message" role="alert">{catalogueError}</p>}
+            {catalogueLoading ? (
+              <p className="source-empty">{t("catalogue.loading")}</p>
+            ) : catalogueItems.length === 0 ? (
+              <div className="catalogue-empty">
+                <p className="eyebrow">{catalogueType === "movie" ? t("catalogue.movieLabel") : t("catalogue.seriesLabel")}</p>
+                <h3>{query.trim() ? t("catalogue.noResults") : t("catalogue.empty")}</h3>
+                <button className="pill-button pill-button-light source-open-button" onClick={() => setSection("Sources")} type="button">
+                  {t("sources.manage")}
+                </button>
+              </div>
+            ) : (
+              <div className="media-list">
+                {catalogueItems.map((item) => (
+                  <article className="media-row" key={item.id}>
+                    <div className="media-poster" aria-hidden="true">
+                      <span>{item.title.slice(0, 1).toLocaleUpperCase(locale === "cs" ? "cs-CZ" : "en-US")}</span>
+                      {item.posterUrl && (
+                        <img src={item.posterUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                      )}
+                    </div>
+                    <div className="media-row-copy">
+                      <div className="media-row-title">
+                        <strong>{item.title}</strong>
+                        <span>{item.mediaType === "movie" ? t("catalogue.movieLabel") : t("catalogue.seriesLabel")}</span>
+                      </div>
+                      <small>{[item.categoryName, item.releaseYear, item.rating === null ? null : "★ " + item.rating, item.sourceName].filter(Boolean).join(" · ")}</small>
+                      {item.overview && <p>{item.overview}</p>}
+                    </div>
+                    <div className="media-row-actions">
+                      {item.inLibrary ? (
+                        <button className="pill-button pill-button-quiet source-action" disabled={libraryBusyId === item.id} onClick={() => void removeFromLibrary(item, false)} type="button">
+                          {t("catalogue.remove")}
+                        </button>
+                      ) : (
+                        <button className="pill-button pill-button-light source-action" disabled={libraryBusyId === item.id} onClick={() => void addToLibrary(item)} type="button">
+                          {t("catalogue.add")}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+            {!catalogueLoading && catalogueItems.length < catalogueTotal && (
+              <div className="channel-load-more">
+                <button className="pill-button pill-button-quiet source-action" disabled={catalogueLoadingMore} onClick={() => void loadMoreCatalogue()} type="button">
+                  {catalogueLoadingMore ? t("catalogue.loading") : t("catalogue.loadMore")}
+                </button>
+              </div>
+            )}
+          </section>
+        ) : section === "My library" ? (
+          <section className="catalogue-browser">
+            <div className="source-heading">
+              <div>
+                <p className="eyebrow">{t("workspace.library")}</p>
+                <h2>{t("library.emptyTitle").replace(" is empty.", "")}</h2>
+              </div>
+              <span className="muted-count">{t("catalogue.shown").replace("{shown}", String(libraryItems.length)).replace("{total}", String(libraryTotal))}</span>
+            </div>
+            {libraryError && <p className="auth-message" role="alert">{libraryError}</p>}
+            {libraryLoading ? (
+              <p className="source-empty">{t("library.loading")}</p>
+            ) : libraryItems.length === 0 ? (
+              <div className="catalogue-empty">
+                <h3>{t("library.emptyTitle")}</h3>
+                <p>{t("library.emptyCopy")}</p>
+                <button className="pill-button pill-button-light source-open-button" onClick={() => setSection("Discover")} type="button">
+                  {t("workspace.discover")}
+                </button>
+              </div>
+            ) : (
+              <div className="media-list">
+                {libraryItems.map((item) => (
+                  <article className="media-row" key={item.id}>
+                    <div className="media-poster" aria-hidden="true">
+                      <span>{item.title.slice(0, 1).toLocaleUpperCase(locale === "cs" ? "cs-CZ" : "en-US")}</span>
+                      {item.posterUrl && <img src={item.posterUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+                    </div>
+                    <div className="media-row-copy">
+                      <div className="media-row-title">
+                        <strong>{item.title}</strong>
+                        <span>{item.mediaType === "movie" ? t("catalogue.movieLabel") : t("catalogue.seriesLabel")}</span>
+                      </div>
+                      <small>{[item.categoryName, item.releaseYear, item.rating === null ? null : "★ " + item.rating, item.sourceName].filter(Boolean).join(" · ")}</small>
+                      {!item.isAvailable && <small className="source-error-detail">{t("catalogue.unavailable")}</small>}
+                      {item.overview && <p>{item.overview}</p>}
+                    </div>
+                    <div className="media-row-actions">
+                      <button className="pill-button pill-button-quiet source-action" disabled={libraryBusyId === item.id} onClick={() => void removeFromLibrary(item, true)} type="button">
+                        {t("catalogue.remove")}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+            {!libraryLoading && libraryItems.length < libraryTotal && (
+              <div className="channel-load-more">
+                <button className="pill-button pill-button-quiet source-action" disabled={libraryLoadingMore} onClick={() => void loadMoreLibrary()} type="button">
+                  {libraryLoadingMore ? t("library.loading") : t("catalogue.loadMore")}
+                </button>
+              </div>
+            )}
           </section>
         ) : section === "Sources" ? (
           <section className="source-manager">
@@ -913,6 +1040,16 @@ export default function WorkspaceClient({
                     >
                       {syncingEpgSourceId === source.id ? t("sources.syncingEpg") : t("sources.syncEpg")}
                     </button>
+                    {source.providerKey === "xtream" && (
+                      <button
+                        className="pill-button pill-button-quiet source-action"
+                        disabled={!source.enabled || catalogueSyncSourceId === source.id}
+                        onClick={() => void syncCatalogueSource(source)}
+                        type="button"
+                      >
+                        {catalogueSyncSourceId === source.id ? t("catalogue.importing") : t("catalogue.import")}
+                      </button>
+                    )}
                     <button
                       className="pill-button pill-button-quiet source-action"
                       disabled={syncingSourceId === source.id}
