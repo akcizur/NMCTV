@@ -615,7 +615,7 @@ try {
   });
   assert.equal(relogin.status, 200, "The new login session must authenticate.");
 
-  process.stdout.write("NMCTV smoke test passed: auth lifecycle, workspace access, M3U/Xtream source CRUD and encrypted secret storage.\n");
+  process.stdout.write("NMCTV smoke test passed: auth lifecycle, workspace access, catalogue privacy, encrypted HLS/MPEG-TS playback sessions, protected streaming and live source revocation.\n");
 } catch (error) {
   process.stderr.write((error instanceof Error ? error.stack : String(error)) + "\n");
   process.stderr.write(serverLog + "\n");
