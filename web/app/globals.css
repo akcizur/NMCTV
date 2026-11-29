@@ -506,3 +506,49 @@ h1, h2, h3, p { margin-top: 0; }
   .player-spinner { animation:none; border-top-color:rgba(255,255,255,.2); }
   .player-close { transition:none; }
 }
+
+
+.continue-browser { display:grid; gap:18px; }
+.continue-list { border-top:1px solid var(--line); }
+.continue-row {
+  display:grid;
+  grid-template-columns:78px minmax(0,1fr) auto;
+  align-items:center;
+  gap:17px;
+  min-height:112px;
+  padding:15px 3px;
+  border-bottom:1px solid var(--line);
+}
+.continue-poster {
+  position:relative;
+  display:grid;
+  width:78px;
+  aspect-ratio:2 / 3;
+  overflow:hidden;
+  place-items:center;
+  border-radius:8px;
+  background:#181b20;
+  color:#737b87;
+  font-size:22px;
+  font-weight:500;
+}
+.continue-poster img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.continue-copy { display:grid; min-width:0; gap:7px; }
+.continue-title-line { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.continue-title-line strong { overflow:hidden; font-size:14px; font-weight:550; letter-spacing:-.025em; text-overflow:ellipsis; white-space:nowrap; }
+.continue-title-line small { flex:0 0 auto; color:var(--muted); font-size:10px; font-variant-numeric:tabular-nums; }
+.continue-episode-title { overflow:hidden; color:var(--muted); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.continue-progress-track { position:relative; width:100%; height:3px; overflow:hidden; border-radius:var(--pill); background:rgba(255,255,255,.1); }
+.continue-progress-track span { display:block; height:100%; border-radius:var(--pill); background:#e9ebef; transition:width .25s ease; }
+.continue-time { color:var(--muted); font-size:9px; font-variant-numeric:tabular-nums; }
+.continue-copy p { display:-webkit-box; max-width:760px; margin:0; overflow:hidden; color:var(--muted); font-size:10px; line-height:1.55; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.continue-actions { display:flex; align-items:center; justify-content:flex-end; gap:7px; flex-wrap:wrap; }
+@media (max-width:760px) {
+  .continue-row { grid-template-columns:58px minmax(0,1fr); align-items:start; gap:11px; }
+  .continue-poster { width:58px; }
+  .continue-actions { grid-column:2; justify-content:flex-start; }
+  .continue-actions .source-action { min-height:32px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .continue-progress-track span { transition:none; }
+}
