@@ -125,3 +125,23 @@ export type MediaCatalogueItem = {
   inLibrary: boolean;
   isAvailable: boolean;
 };
+
+
+export type MediaEpisodeSummary = {
+  id: string;
+  title: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  seasonName: string;
+  durationSeconds: number | null;
+  overview: string;
+  posterUrl: string | null;
+  rating: number | null;
+  isAvailable: boolean;
+};
+
+export type MediaSeriesSeasonSummary = {
+  seasonNumber: number;
+  name: string;
+  episodes: MediaEpisodeSummary[];
+};
