@@ -96,6 +96,7 @@ export default function WorkspaceClient({
   const channelRequestVersion = useRef(0);
   const catalogueRequestVersion = useRef(0);
   const libraryRequestVersion = useRef(0);
+  const seriesRequestVersion = useRef(0);
   const { locale, t } = useI18n();
   const dateLocale = locale === "cs" ? "cs-CZ" : "en-GB";
   const sectionName = t(sectionKeys[section]);
@@ -572,6 +573,7 @@ export default function WorkspaceClient({
 
 
   async function loadSeriesEpisodes(item: MediaCatalogueItem, forceSync = false) {
+    const requestVersion = ++seriesRequestVersion.current;
     const endpoint = "/api/catalogue/" + encodeURIComponent(item.id) + "/episodes";
     setSeriesLoading(true);
     setSeriesError("");
@@ -583,32 +585,46 @@ export default function WorkspaceClient({
         syncStatus?: "pending" | "success" | "failed";
         error?: string;
       };
+      if (requestVersion !== seriesRequestVersion.current) return;
       if (!response.ok) throw new Error(result.error || t("series.loadingError"));
 
       const shouldImport = forceSync ||
-        ((result.total ?? 0) === 0 && result.syncStatus !== "success" && item.isAvailable);
+        (item.isAvailable && result.syncStatus !== "success");
       if (shouldImport) {
         setSeriesSyncing(true);
         const syncResponse = await fetch(endpoint, { method: "POST" });
         const syncResult = await syncResponse.json() as { error?: string };
+        if (requestVersion !== seriesRequestVersion.current) return;
         if (!syncResponse.ok) throw new Error(syncResult.error || t("series.loadingError"));
 
         const refreshed = await fetch(endpoint, { cache: "no-store" });
         result = await refreshed.json() as typeof result;
+        if (requestVersion !== seriesRequestVersion.current) return;
         if (!refreshed.ok) throw new Error(result.error || t("series.loadingError"));
       }
 
       setSeriesSeasons(result.seasons ?? []);
       setSeriesEpisodeTotal(result.total ?? 0);
     } catch (error) {
-      setSeriesError(localizeMessage(
-        error instanceof Error ? error.message : t("series.loadingError"),
-        locale,
-      ));
+      if (requestVersion === seriesRequestVersion.current) {
+        setSeriesError(localizeMessage(
+          error instanceof Error ? error.message : t("series.loadingError"),
+          locale,
+        ));
+      }
     } finally {
-      setSeriesSyncing(false);
-      setSeriesLoading(false);
+      if (requestVersion === seriesRequestVersion.current) {
+        setSeriesSyncing(false);
+        setSeriesLoading(false);
+      }
     }
+  }
+
+  function closeSeries() {
+    seriesRequestVersion.current += 1;
+    setSelectedSeries(null);
+    setSeriesLoading(false);
+    setSeriesSyncing(false);
   }
 
   function openSeries(item: MediaCatalogueItem) {
@@ -853,7 +869,7 @@ export default function WorkspaceClient({
                   <button
                     className="pill-button pill-button-quiet source-action"
                     type="button"
-                    onClick={() => setSelectedSeries(null)}
+                    onClick={closeSeries}
                   >
                     {t("series.backToSeries")}
                   </button>
