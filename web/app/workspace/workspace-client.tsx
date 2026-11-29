@@ -840,11 +840,11 @@ export default function WorkspaceClient({
             <label className="search-field" aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" || section === "Continue watching" ? t("catalogue.search") : t("workspace.filterAreas")}>
               <span aria-hidden="true">⌕</span>
               <input
-                aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterAreas")}
+                aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" || section === "Continue watching" ? t("catalogue.search") : t("workspace.filterAreas")}
                 ref={searchInputRef}
                 aria-keyshortcuts="/"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterSpace")}
+                placeholder={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" || section === "Continue watching" ? t("catalogue.search") : t("workspace.filterSpace")}
                 value={query}
               />
               <kbd>/</kbd>
