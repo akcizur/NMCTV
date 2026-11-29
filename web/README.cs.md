@@ -41,8 +41,10 @@ použije angličtinu. Přepínač jazyka je na úvodní stránce, při přihlá�
 a uvnitř workspace. Volba se ukládá do cookie `nmctv_locale`.
 
 Nativní Compose aplikace obsahuje české překlady všech společných anglických
-textových zdrojů včetně nastavení, přehrávače, titulků, serverů, MDBList,
-hodnocení a společného sledování.
+textových zdrojů včetně vlastního panelu NMCTV, nastavení, přehrávače, titulků,
+serverů, MDBList, hodnocení a společného sledování. Přeložen je také název
+aplikace pro Android, iOS SwiftUI obal, PIN dialog, text oprávnění pro místní
+síť a widget průběhu stahování.
 
 ## Mediální zdroje a synchronizace kanálů
 
