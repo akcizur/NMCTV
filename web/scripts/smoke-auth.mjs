@@ -161,6 +161,34 @@ try {
   assert.equal(guideBody.programmes.length, 1);
   assert.equal(guideBody.programmes[0].channelTitle, "CI News");
   assert.equal(guideBody.programmes[0].title, "CI Live Bulletin");
+  const channelsPage = await fetch(baseUrl + "/api/channels?limit=1&offset=0", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(channelsPage.status, 200);
+  const channelsPageBody = await channelsPage.json();
+  assert.equal(channelsPageBody.total, 1, "Channel API must return the full filtered result count.");
+  assert.equal(channelsPageBody.limit, 1);
+  assert.equal(channelsPageBody.offset, 0);
+  assert.equal(channelsPageBody.channels.length, 1);
+  assert.equal(channelsPageBody.channels[0].title, "CI News");
+  assert.equal(channelsPageBody.channels[0].sourceName, "CI M3U source");
+  assert.ok(!JSON.stringify(channelsPageBody).includes("test-ciphertext"), "Channel API must not expose stream URL ciphertext.");
+
+  const sourceSearch = await fetch(baseUrl + "/api/channels?limit=10&q=CI%20M3U%20source", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(sourceSearch.status, 200);
+  const sourceSearchBody = await sourceSearch.json();
+  assert.equal(sourceSearchBody.total, 1, "Server-side search must include source names.");
+  assert.equal(sourceSearchBody.channels[0].sourceName, "CI M3U source");
+
+  const emptySearch = await fetch(baseUrl + "/api/channels?limit=10&q=no-such-channel", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(emptySearch.status, 200);
+  const emptySearchBody = await emptySearch.json();
+  assert.equal(emptySearchBody.total, 0);
+  assert.deepEqual(emptySearchBody.channels, []);
 
   const blockedSourceResponse = await postJson("/api/sources", {
     providerKey: "m3u",
