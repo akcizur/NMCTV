@@ -422,6 +422,147 @@ export default function WorkspaceClient({
       setChannelsLoadingMore(false);
     }
   }
+
+  async function syncCatalogueSource(source: MediaSourceSummary) {
+    setSourceError("");
+    setSourceNotice("");
+    setCatalogueSyncSourceId(source.id);
+    try {
+      const response = await fetch("/api/sources/" + source.id + "/catalogue/sync", {
+        method: "POST",
+      });
+      const result = await response.json() as {
+        imported?: { movies: number; series: number; total: number };
+        error?: string;
+      };
+      if (!response.ok || !result.imported) {
+        setSourceError(localizeMessage(result.error || t("error.generic"), locale));
+        return;
+      }
+
+      setSourceNotice(
+        t("catalogue.imported")
+          .replace("{movies}", String(result.imported.movies))
+          .replace("{series}", String(result.imported.series)),
+      );
+      setCatalogueRefresh((current) => current + 1);
+    } catch {
+      setSourceError(t("error.network"));
+    } finally {
+      setCatalogueSyncSourceId(null);
+    }
+  }
+
+  async function loadMoreCatalogue() {
+    if (catalogueLoading || catalogueLoadingMore || catalogueItems.length >= catalogueTotal) return;
+
+    const requestVersion = catalogueRequestVersion.current;
+    const parameters = new URLSearchParams({
+      type: catalogueType,
+      limit: "60",
+      offset: String(catalogueItems.length),
+    });
+    if (query.trim()) parameters.set("q", query.trim());
+
+    setCatalogueLoadingMore(true);
+    try {
+      const response = await fetch("/api/catalogue?" + parameters.toString(), { cache: "no-store" });
+      const result = await response.json() as {
+        items?: MediaCatalogueItem[];
+        total?: number;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error || t("error.generic"));
+      if (requestVersion !== catalogueRequestVersion.current) return;
+      setCatalogueItems((current) => [...current, ...(result.items ?? [])]);
+      setCatalogueTotal(result.total ?? catalogueTotal);
+    } catch (error) {
+      if (requestVersion === catalogueRequestVersion.current) {
+        setCatalogueError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+      }
+    } finally {
+      setCatalogueLoadingMore(false);
+    }
+  }
+
+  async function loadMoreLibrary() {
+    if (libraryLoading || libraryLoadingMore || libraryItems.length >= libraryTotal) return;
+
+    const requestVersion = libraryRequestVersion.current;
+    const parameters = new URLSearchParams({
+      limit: "60",
+      offset: String(libraryItems.length),
+    });
+    if (query.trim()) parameters.set("q", query.trim());
+
+    setLibraryLoadingMore(true);
+    try {
+      const response = await fetch("/api/library?" + parameters.toString(), { cache: "no-store" });
+      const result = await response.json() as {
+        items?: MediaCatalogueItem[];
+        total?: number;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error || t("error.generic"));
+      if (requestVersion !== libraryRequestVersion.current) return;
+      setLibraryItems((current) => [...current, ...(result.items ?? [])]);
+      setLibraryTotal(result.total ?? libraryTotal);
+    } catch (error) {
+      if (requestVersion === libraryRequestVersion.current) {
+        setLibraryError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+      }
+    } finally {
+      setLibraryLoadingMore(false);
+    }
+  }
+
+  async function addToLibrary(item: MediaCatalogueItem) {
+    setLibraryBusyId(item.id);
+    setCatalogueError("");
+    try {
+      const response = await fetch("/api/library", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mediaItemId: item.id }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || t("error.generic"));
+      setCatalogueItems((current) => current.map((entry) =>
+        entry.id === item.id ? { ...entry, inLibrary: true } : entry,
+      ));
+    } catch (error) {
+      setCatalogueError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+    } finally {
+      setLibraryBusyId(null);
+    }
+  }
+
+  async function removeFromLibrary(item: MediaCatalogueItem, fromLibrary: boolean) {
+    setLibraryBusyId(item.id);
+    setLibraryError("");
+    setCatalogueError("");
+    try {
+      const response = await fetch("/api/library?mediaItemId=" + encodeURIComponent(item.id), {
+        method: "DELETE",
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || t("error.generic"));
+      setCatalogueItems((current) => current.map((entry) =>
+        entry.id === item.id ? { ...entry, inLibrary: false } : entry,
+      ));
+      if (fromLibrary) {
+        setLibraryItems((current) => current.filter((entry) => entry.id !== item.id));
+        setLibraryTotal((current) => Math.max(0, current - 1));
+      }
+    } catch (error) {
+      const message = localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale);
+      if (fromLibrary) setLibraryError(message);
+      else setCatalogueError(message);
+    } finally {
+      setLibraryBusyId(null);
+    }
+  }
+
   async function syncEpgSource(source: MediaSourceSummary) {
     setSourceError("");
     setSourceNotice("");
