@@ -94,6 +94,10 @@ try {
   assert.equal(guestChannels.status, 401, "Channel metadata must require authentication.");
   const guestGuide = await fetch(baseUrl + "/api/guide");
   assert.equal(guestGuide.status, 401, "The programme guide must require authentication.");
+  const guestCatalogue = await fetch(baseUrl + "/api/catalogue?type=movie");
+  assert.equal(guestCatalogue.status, 401, "The media catalogue must require authentication.");
+  const guestLibrary = await fetch(baseUrl + "/api/library");
+  assert.equal(guestLibrary.status, 401, "The personal library must require authentication.");
 
   const email = "ci-" + randomUUID() + "@example.test";
   const password = "NMCTV-CI-Strong-Password-2026!";
@@ -242,6 +246,83 @@ try {
   assert.ok(!JSON.stringify(xtreamBody).includes(xtreamMarker));
   await assertCiphertext(xtreamBody.source.id, xtreamMarker);
 
+  const xtreamMovie = await database.query(
+    "INSERT INTO media_items " +
+    "(source_id, provider_key, external_id, media_type, title, metadata, category_name, poster_url, overview, release_year, rating, is_available, last_seen_at) " +
+    "VALUES ($1, 'xtream', '801', 'movie', $2, '{}'::jsonb, $3, $4, $5, 2021, 8.4, true, now()) RETURNING id",
+    [
+      xtreamBody.source.id,
+      "CI Catalogue Movie",
+      "Drama",
+      "https://cdn.example.test/ci-movie.jpg",
+      "Catalogue smoke-test synopsis",
+    ],
+  );
+  const xtreamMovieId = xtreamMovie.rows[0].id;
+  await database.query(
+    "INSERT INTO media_item_secrets (media_item_id, ciphertext) VALUES ($1, $2)",
+    [xtreamMovieId, "CI_PRIVATE_STREAM_CIPHERTEXT"],
+  );
+
+  const catalogueResponse = await fetch(baseUrl + "/api/catalogue?type=movie&limit=10", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(catalogueResponse.status, 200);
+  const catalogueBody = await catalogueResponse.json();
+  assert.equal(catalogueBody.total, 1);
+  assert.equal(catalogueBody.items.length, 1);
+  assert.equal(catalogueBody.items[0].title, "CI Catalogue Movie");
+  assert.equal(catalogueBody.items[0].categoryName, "Drama");
+  assert.equal(catalogueBody.items[0].inLibrary, false);
+  assert.equal(catalogueBody.items[0].isAvailable, true);
+  assert.ok(!JSON.stringify(catalogueBody).includes("CI_PRIVATE_STREAM_CIPHERTEXT"));
+  assert.ok(!JSON.stringify(catalogueBody).includes(xtreamMarker), "Catalogue responses must not expose provider passwords.");
+
+  const catalogueSearch = await fetch(baseUrl + "/api/catalogue?type=movie&q=CI%20Catalogue%20Movie", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(catalogueSearch.status, 200);
+  assert.equal((await catalogueSearch.json()).total, 1);
+
+  const seriesCatalogue = await fetch(baseUrl + "/api/catalogue?type=series", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(seriesCatalogue.status, 200);
+  assert.equal((await seriesCatalogue.json()).total, 0);
+
+  const addToLibrary = await postJson("/api/library", { mediaItemId: xtreamMovieId }, firstCookie);
+  assert.equal(addToLibrary.status, 201);
+  const addDuplicateToLibrary = await postJson("/api/library", { mediaItemId: xtreamMovieId }, firstCookie);
+  assert.equal(addDuplicateToLibrary.status, 201);
+
+  const libraryResponse = await fetch(baseUrl + "/api/library", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(libraryResponse.status, 200);
+  const libraryBody = await libraryResponse.json();
+  assert.equal(libraryBody.total, 1, "Adding the same title twice must not duplicate a watchlist entry.");
+  assert.equal(libraryBody.items[0].id, xtreamMovieId);
+  assert.equal(libraryBody.items[0].inLibrary, true);
+  assert.ok(!JSON.stringify(libraryBody).includes("CI_PRIVATE_STREAM_CIPHERTEXT"));
+
+  const removeFromLibrary = await fetch(baseUrl + "/api/library?mediaItemId=" + encodeURIComponent(xtreamMovieId), {
+    method: "DELETE",
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(removeFromLibrary.status, 200);
+  const emptyLibrary = await fetch(baseUrl + "/api/library", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal((await emptyLibrary.json()).total, 0);
+
+  const unsupportedM3UCatalogue = await postJson(
+    "/api/sources/" + m3uBody.source.id + "/catalogue/sync",
+    {},
+    firstCookie,
+  );
+  assert.equal(unsupportedM3UCatalogue.status, 409, "Catalogue import must reject non-Xtream sources.");
+
+
   const sourceList = await fetch(baseUrl + "/api/sources", {
     headers: { cookie: firstCookie },
   });
@@ -282,6 +363,17 @@ try {
     firstCookie,
   );
   assert.equal(removeXtream.status, 200);
+  const removedCatalogue = await database.query(
+    "SELECT 1 FROM media_items WHERE source_id = $1",
+    [xtreamBody.source.id],
+  );
+  assert.equal(removedCatalogue.rows.length, 0, "Removing a source must cascade-delete its imported catalogue.");
+  const removedItemSecrets = await database.query(
+    "SELECT 1 FROM media_item_secrets WHERE media_item_id = $1",
+    [xtreamMovieId],
+  );
+  assert.equal(removedItemSecrets.rows.length, 0, "Removing a source must cascade-delete encrypted item stream data.");
+
 
   const duplicate = await postJson("/api/auth/register", { email, password });
   assert.equal(duplicate.status, 409, "Duplicate email registration must be rejected.");
