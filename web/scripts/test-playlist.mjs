@@ -116,13 +116,14 @@ const rewrittenHls = rewriteHlsPlaylist(
     return "/api/playback/stream?token=opaque";
   },
 );
-assert.equal(rewrittenHlsUrls.length, 5);
+assert.equal(rewrittenHlsUrls.length, 6);
 assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/hls/audio/en.m3u8"));
 assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/hls/video/1080p.m3u8"));
 assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/keys/key.bin"));
 assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/init.mp4"));
+assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/hls/segment-0001.m4s"));
 assert.ok(rewrittenHlsUrls.includes("https://cdn.example.test/keys/session.key?sig=secret"));
-assert.equal((rewrittenHls.match(/\/api\/playback\/stream/g) ?? []).length, 5);
+assert.equal((rewrittenHls.match(/\/api\/playback\/stream/g) ?? []).length, 6);
 assert.ok(!rewrittenHls.includes("provider.example.test"));
 assert.ok(!rewrittenHls.includes("sig=secret"));
 assert.throws(
