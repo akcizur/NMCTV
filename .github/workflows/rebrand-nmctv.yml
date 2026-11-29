@@ -21,7 +21,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          submodules: recursive
+          submodules: false
           lfs: true
 
       - name: Set up Java
@@ -38,8 +38,8 @@ jobs:
           AUTH_HEADER="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
           git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH_HEADER"
           git checkout -B nmctv-init origin/main
-          git submodule sync --recursive
-          git submodule update --init --recursive
+          git submodule sync MPVKit
+          git submodule update --init --recursive -- MPVKit
 
       - name: Rebrand and add NMCTV extension
         shell: bash
