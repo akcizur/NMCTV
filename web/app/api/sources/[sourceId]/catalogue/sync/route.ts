@@ -210,12 +210,16 @@ export async function POST(request: Request, context: RouteContext) {
       requestAction("get_series_categories", 2 * 1024 * 1024).catch(() => null),
     ]);
 
-    const movieCategories = movieCategoryResponse
-      ? parseXtreamCategories(movieCategoryResponse.text)
-      : new Map<string, string>();
-    const seriesCategories = seriesCategoryResponse
-      ? parseXtreamCategories(seriesCategoryResponse.text)
-      : new Map<string, string>();
+    const readCategories = (response: typeof movieCategoryResponse) => {
+      if (!response) return new Map<string, string>();
+      try {
+        return parseXtreamCategories(response.text);
+      } catch {
+        return new Map<string, string>();
+      }
+    };
+    const movieCategories = readCategories(movieCategoryResponse);
+    const seriesCategories = readCategories(seriesCategoryResponse);
     const movies = parseXtreamCatalogue(movieResponse.text, secrets, "movie", movieCategories);
     const series = parseXtreamCatalogue(seriesResponse.text, secrets, "series", seriesCategories);
 
