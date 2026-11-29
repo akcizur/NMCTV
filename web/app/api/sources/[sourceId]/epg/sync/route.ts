@@ -30,7 +30,7 @@ async function storeProgrammes(
   const client = await getDatabasePool().connect();
   try {
     await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["epg:" + sourceId]);
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [sourceId]);
 
     const channelResult = await client.query<{ tvg_id: string }>(
       "SELECT DISTINCT tvg_id FROM media_source_channels " +
