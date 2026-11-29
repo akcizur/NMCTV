@@ -12,6 +12,7 @@ export function isHlsMimeType(contentType: string | null | undefined): boolean {
   return value.includes("application/vnd.apple.mpegurl") ||
     value.includes("application/x-mpegurl") ||
     value.includes("audio/mpegurl") ||
+    value.includes("audio/x-mpegurl") ||
     value.includes("application/mpegurl");
 }
 
