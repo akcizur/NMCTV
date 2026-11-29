@@ -10,13 +10,14 @@ import type {
   MediaCatalogueItem,
   MediaCatalogueType,
   MediaChannelSummary,
+  MediaContinueWatchingItem,
   MediaGuideProgramme,
   MediaSeriesSeasonSummary,
   MediaProviderKey,
   MediaSourceSummary,
 } from "@/src/lib/media-sources";
 
-const sections = ["Overview", "Discover", "Sources", "My library", "Live TV", "Settings"] as const;
+const sections = ["Overview", "Discover", "Sources", "My library", "Continue watching", "Live TV", "Settings"] as const;
 type Section = (typeof sections)[number];
 
 const areas = [
@@ -30,9 +31,20 @@ const sectionKeys: Record<Section, string> = {
   Discover: "workspace.discover",
   Sources: "workspace.sources",
   "My library": "workspace.library",
+  "Continue watching": "workspace.continueWatching",
   "Live TV": "workspace.liveTv",
   Settings: "workspace.settings",
 };
+
+function formatProgressTime(value: number): string {
+  const seconds = Math.max(0, Math.floor(value));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours > 0
+    ? String(hours) + ":" + String(minutes).padStart(2, "0") + ":" + String(remainder).padStart(2, "0")
+    : String(minutes) + ":" + String(remainder).padStart(2, "0");
+}
 
 function providerName(providerKey: MediaProviderKey, t: (key: string) => string) {
   return providerKey === "m3u" ? t("sources.m3u") : t("sources.xtream");
@@ -70,6 +82,12 @@ export default function WorkspaceClient({
   const [libraryLoadingMore, setLibraryLoadingMore] = useState(false);
   const [libraryError, setLibraryError] = useState("");
   const [libraryBusyId, setLibraryBusyId] = useState<string | null>(null);
+  const [continueItems, setContinueItems] = useState<MediaContinueWatchingItem[]>([]);
+  const [continueTotal, setContinueTotal] = useState(0);
+  const [continueLoading, setContinueLoading] = useState(false);
+  const [continueError, setContinueError] = useState("");
+  const [continueRefresh, setContinueRefresh] = useState(0);
+  const [continueBusyId, setContinueBusyId] = useState<string | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<MediaCatalogueItem | null>(null);
   const [playbackTarget, setPlaybackTarget] = useState<PlaybackSelection | null>(null);
   const [seriesSeasons, setSeriesSeasons] = useState<MediaSeriesSeasonSummary[]>([]);
@@ -288,6 +306,69 @@ export default function WorkspaceClient({
       libraryRequestVersion.current += 1;
     };
   }, [section, query, locale, t]);
+
+  useEffect(() => {
+    if (section !== "Continue watching") return;
+
+    const controller = new AbortController();
+    setContinueLoading(true);
+    setContinueError("");
+
+    async function loadContinueWatching() {
+      const parameters = new URLSearchParams({ limit: "60", offset: "0" });
+      if (query.trim()) parameters.set("q", query.trim());
+
+      try {
+        const response = await fetch("/api/watch-progress?" + parameters.toString(), {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const result = await response.json() as {
+          items?: MediaContinueWatchingItem[];
+          total?: number;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error || t("watchProgress.error"));
+        if (controller.signal.aborted) return;
+        setContinueItems(result.items ?? []);
+        setContinueTotal(result.total ?? (result.items ?? []).length);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setContinueError(localizeMessage(
+          error instanceof Error ? error.message : t("watchProgress.error"),
+          locale,
+        ));
+      } finally {
+        if (!controller.signal.aborted) setContinueLoading(false);
+      }
+    }
+
+    const debounce = window.setTimeout(() => void loadContinueWatching(), query.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(debounce);
+      controller.abort();
+    };
+  }, [section, query, continueRefresh, locale, t]);
+
+  async function removeWatchProgress(item: MediaContinueWatchingItem) {
+    setContinueBusyId(item.id);
+    try {
+      const response = await fetch("/api/watch-progress/" + encodeURIComponent(item.id), {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error(t("watchProgress.error"));
+      setContinueItems((current) => current.filter((entry) => entry.id !== item.id));
+      setContinueTotal((current) => Math.max(0, current - 1));
+    } catch (error) {
+      setContinueError(localizeMessage(
+        error instanceof Error ? error.message : t("watchProgress.error"),
+        locale,
+      ));
+    } finally {
+      setContinueBusyId(null);
+    }
+  }
+
   async function signOut() {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
@@ -756,14 +837,14 @@ export default function WorkspaceClient({
             <h1>{sectionName}</h1>
           </div>
           <div className="workspace-tools">
-            <label className="search-field" aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterAreas")}>
+            <label className="search-field" aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" || section === "Continue watching" ? t("catalogue.search") : t("workspace.filterAreas")}>
               <span aria-hidden="true">⌕</span>
               <input
-                aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterAreas")}
+                aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" || section === "Continue watching" ? t("catalogue.search") : t("workspace.filterAreas")}
                 ref={searchInputRef}
                 aria-keyshortcuts="/"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterSpace")}
+                placeholder={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" || section === "Continue watching" ? t("catalogue.search") : t("workspace.filterSpace")}
                 value={query}
               />
               <kbd>/</kbd>
@@ -1074,6 +1155,93 @@ export default function WorkspaceClient({
               </div>
             )}
           </section>
+        ) : section === "Continue watching" ? (
+          <section className="continue-browser">
+            <div className="source-heading">
+              <div>
+                <p className="eyebrow">{t("workspace.continueWatching")}</p>
+                <h2>{t("watchProgress.heading")}</h2>
+              </div>
+              <span className="muted-count">
+                {t("catalogue.shown").replace("{shown}", String(continueItems.length)).replace("{total}", String(continueTotal))}
+              </span>
+            </div>
+            {continueError && <p className="auth-message" role="alert">{continueError}</p>}
+            {continueLoading ? (
+              <p className="source-empty">{t("watchProgress.loading")}</p>
+            ) : continueItems.length === 0 ? (
+              <div className="catalogue-empty">
+                <h3>{t("watchProgress.emptyTitle")}</h3>
+                <p>{t("watchProgress.emptyCopy")}</p>
+                <button className="pill-button pill-button-light source-open-button" onClick={() => setSection("Discover")} type="button">
+                  {t("workspace.discover")}
+                </button>
+              </div>
+            ) : (
+              <div className="continue-list">
+                {continueItems.map((item) => (
+                  <article className="continue-row" key={item.id}>
+                    <div className="continue-poster" aria-hidden="true">
+                      <span>{item.title.slice(0, 1).toLocaleUpperCase(locale === "cs" ? "cs-CZ" : "en-US")}</span>
+                      {item.posterUrl && <img src={item.posterUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+                    </div>
+                    <div className="continue-copy">
+                      <div className="continue-title-line">
+                        <strong>{item.mediaType === "episode" ? item.seriesTitle || item.title : item.title}</strong>
+                        <small>{item.progressPercent === null ? "" : item.progressPercent + "%"}</small>
+                      </div>
+                      {item.mediaType === "episode" && (
+                        <span className="continue-episode-title">
+                          {t("watchProgress.episodeMeta")
+                            .replace("{season}", String(item.seasonNumber ?? 0).padStart(2, "0"))
+                            .replace("{episode}", String(item.episodeNumber ?? 0).padStart(2, "0"))}
+                          {" · "}{item.title}
+                        </span>
+                      )}
+                      {item.mediaType === "movie" && <span className="continue-episode-title">{t("catalogue.movieLabel")}</span>}
+                      <div
+                        className="continue-progress-track"
+                        role="progressbar"
+                        aria-label={t("watchProgress.progress")}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={item.progressPercent ?? 0}
+                      >
+                        <span style={{ width: (item.progressPercent ?? 0) + "%" }} />
+                      </div>
+                      <small className="continue-time">
+                        {formatProgressTime(item.positionSeconds)}
+                        {item.durationSeconds === null ? "" : " / " + formatProgressTime(item.durationSeconds)}
+                      </small>
+                      {item.overview && <p>{item.overview}</p>}
+                      {!item.isAvailable && <small className="source-error-detail">{t("catalogue.unavailable")}</small>}
+                    </div>
+                    <div className="continue-actions">
+                      {item.isAvailable ? (
+                        <button
+                          className="pill-button pill-button-light source-action"
+                          type="button"
+                          onClick={() => setPlaybackTarget({ kind: "media", id: item.id, title: item.title })}
+                        >
+                          {t("watchProgress.continue")}
+                        </button>
+                      ) : (
+                        <span className="destination-state">{t("catalogue.unavailable")}</span>
+                      )}
+                      <button
+                        className="pill-button pill-button-quiet source-action"
+                        type="button"
+                        disabled={continueBusyId === item.id}
+                        onClick={() => void removeWatchProgress(item)}
+                      >
+                        {t("watchProgress.remove")}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         ) : section === "Sources" ? (
           <section className="source-manager">
             <div className="source-heading">
@@ -1358,7 +1526,10 @@ export default function WorkspaceClient({
         <MediaPlayer
           key={playbackTarget.kind + ":" + playbackTarget.id}
           resource={playbackTarget}
-          onClose={() => setPlaybackTarget(null)}
+          onClose={() => {
+            setPlaybackTarget(null);
+            setContinueRefresh((value) => value + 1);
+          }}
         />
       )}
     </main>

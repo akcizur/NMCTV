@@ -145,3 +145,20 @@ export type MediaSeriesSeasonSummary = {
   name: string;
   episodes: MediaEpisodeSummary[];
 };
+
+
+export type MediaContinueWatchingItem = {
+  id: string;
+  title: string;
+  mediaType: "movie" | "episode";
+  posterUrl: string | null;
+  overview: string;
+  seriesTitle: string | null;
+  seasonNumber: number | null;
+  episodeNumber: number | null;
+  positionSeconds: number;
+  durationSeconds: number | null;
+  progressPercent: number | null;
+  updatedAt: string;
+  isAvailable: boolean;
+};

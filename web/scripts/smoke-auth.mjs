@@ -118,6 +118,10 @@ try {
   assert.equal(guestLibrary.status, 401, "The personal library must require authentication.");
   const guestEpisodes = await fetch(baseUrl + "/api/catalogue/00000000-0000-4000-8000-000000000001/episodes");
   assert.equal(guestEpisodes.status, 401, "Series episodes must require authentication.");
+  const guestProgressList = await fetch(baseUrl + "/api/watch-progress");
+  assert.equal(guestProgressList.status, 401, "Continue Watching must require authentication.");
+  const guestProgressDetail = await fetch(baseUrl + "/api/watch-progress/00000000-0000-4000-8000-000000000001");
+  assert.equal(guestProgressDetail.status, 401, "Playback progress details must require authentication.");
   const guestPlaybackSession = await postJson("/api/playback/session", { kind: "media", id: "00000000-0000-4000-8000-000000000001" });
   assert.equal(guestPlaybackSession.status, 401, "Playback sessions must require authentication.");
   const guestPlaybackStream = await fetch(baseUrl + "/api/playback/stream?token=invalid");
@@ -476,6 +480,90 @@ try {
   assert.ok(!JSON.stringify(channelPlaybackBody).includes("CI_LIVE_STREAM_SECRET"));
   assert.ok(!JSON.stringify(channelPlaybackBody).includes("cdn.example.test"));
 
+
+  const emptyMovieProgress = await fetch(baseUrl + "/api/watch-progress/" + xtreamMovieId, {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(emptyMovieProgress.status, 200);
+  assert.equal((await emptyMovieProgress.json()).progress, null);
+
+  const firstMovieProgress = await requestJson(
+    "/api/watch-progress/" + xtreamMovieId,
+    "PUT",
+    { positionSeconds: 120, durationSeconds: 600 },
+    firstCookie,
+  );
+  assert.equal(firstMovieProgress.status, 200);
+  const firstMovieProgressBody = await firstMovieProgress.json();
+  assert.equal(firstMovieProgressBody.positionSeconds, 120);
+  assert.equal(firstMovieProgressBody.durationSeconds, 600);
+  assert.equal(firstMovieProgressBody.completedAt, null);
+
+  const storedMovieProgress = await fetch(baseUrl + "/api/watch-progress/" + xtreamMovieId, {
+    headers: { cookie: firstCookie },
+  });
+  const storedMovieProgressBody = await storedMovieProgress.json();
+  assert.equal(storedMovieProgressBody.progress.positionSeconds, 120);
+  assert.equal(storedMovieProgressBody.progress.durationSeconds, 600);
+  assert.equal(storedMovieProgressBody.progress.completedAt, null);
+
+  const continueList = await fetch(baseUrl + "/api/watch-progress?limit=10&offset=0", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(continueList.status, 200);
+  const continueBody = await continueList.json();
+  assert.equal(continueBody.total, 1);
+  assert.equal(continueBody.items[0].id, xtreamMovieId);
+  assert.equal(continueBody.items[0].progressPercent, 20);
+  assert.ok(!JSON.stringify(continueBody).includes("CI_MOVIE_STREAM_SECRET"));
+  const continueMovie = continueBody.items.find((item) => item.id === xtreamMovieId);
+  assert.ok(continueMovie);
+  assert.equal(continueMovie.posterUrl, "https://cdn.example.test/ci-movie.jpg", "Public poster metadata must remain available.");
+  assert.ok(!JSON.stringify(continueBody).includes("auth=CI_MOVIE_STREAM_SECRET"));
+  assert.ok(!JSON.stringify(continueBody).includes("xtream-ci-password-marker"));
+
+  const completedMovieProgress = await requestJson(
+    "/api/watch-progress/" + xtreamMovieId,
+    "PUT",
+    { positionSeconds: 540, durationSeconds: 600 },
+    firstCookie,
+  );
+  assert.equal(completedMovieProgress.status, 200);
+  assert.ok((await completedMovieProgress.json()).completedAt);
+  const withoutCompleted = await fetch(baseUrl + "/api/watch-progress", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal((await withoutCompleted.json()).total, 0, "90% watched content must leave Continue Watching.");
+
+  const rewoundMovieProgress = await requestJson(
+    "/api/watch-progress/" + xtreamMovieId,
+    "PUT",
+    { positionSeconds: 120, durationSeconds: 600 },
+    firstCookie,
+  );
+  assert.equal(rewoundMovieProgress.status, 200);
+  assert.equal((await rewoundMovieProgress.json()).completedAt, null);
+
+  const episodeProgressWrite = await requestJson(
+    "/api/watch-progress/" + xtreamEpisodeId,
+    "PUT",
+    { positionSeconds: 135, durationSeconds: 2700 },
+    firstCookie,
+  );
+  assert.equal(episodeProgressWrite.status, 200);
+  const episodeContinueList = await fetch(baseUrl + "/api/watch-progress?limit=10&offset=0", {
+    headers: { cookie: firstCookie },
+  });
+  const episodeContinueBody = await episodeContinueList.json();
+  assert.equal(episodeContinueBody.total, 2);
+  const continueEpisode = episodeContinueBody.items.find((item) => item.id === xtreamEpisodeId);
+  assert.ok(continueEpisode);
+  assert.equal(continueEpisode.mediaType, "episode");
+  assert.equal(continueEpisode.seriesTitle, "CI Catalogue Series");
+  assert.equal(continueEpisode.seasonNumber, 1);
+  assert.equal(continueEpisode.episodeNumber, 1);
+  assert.equal(continueEpisode.progressPercent, 5);
+
   const outsiderRegistration = await postJson("/api/auth/register", {
     displayName: "CI Outsider",
     email: "ci-outsider-" + randomUUID() + "@example.test",
@@ -483,6 +571,17 @@ try {
   });
   assert.equal(outsiderRegistration.status, 201);
   const outsiderCookie = sessionCookie(outsiderRegistration);
+  const outsiderProgress = await fetch(baseUrl + "/api/watch-progress/" + xtreamMovieId, {
+    headers: { cookie: outsiderCookie },
+  });
+  assert.equal(outsiderProgress.status, 404, "Watch progress must not expose another workspace's media item.");
+  const outsiderProgressWrite = await requestJson(
+    "/api/watch-progress/" + xtreamMovieId,
+    "PUT",
+    { positionSeconds: 30, durationSeconds: 600 },
+    outsiderCookie,
+  );
+  assert.equal(outsiderProgressWrite.status, 404, "Users cannot write progress for media outside their workspace.");
   const outsiderSession = await postJson(
     "/api/playback/session",
     { kind: "media", id: xtreamMovieId },
@@ -512,6 +611,34 @@ try {
     firstCookie,
   );
   assert.equal(resumePlaybackSource.status, 200);
+
+  const liveProgressWrite = await requestJson(
+    "/api/watch-progress/" + xtreamChannel.rows[0].id,
+    "PUT",
+    { positionSeconds: 15, durationSeconds: 3600 },
+    firstCookie,
+  );
+  assert.equal(liveProgressWrite.status, 404, "Live channels must not create VOD watch progress.");
+
+  const deleteEpisodeProgress = await fetch(baseUrl + "/api/watch-progress/" + xtreamEpisodeId, {
+    method: "DELETE",
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(deleteEpisodeProgress.status, 200);
+  const afterEpisodeProgressDelete = await fetch(baseUrl + "/api/watch-progress", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal((await afterEpisodeProgressDelete.json()).total, 1);
+
+  const deleteMovieProgress = await fetch(baseUrl + "/api/watch-progress/" + xtreamMovieId, {
+    method: "DELETE",
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(deleteMovieProgress.status, 200);
+  const afterAllProgressDelete = await fetch(baseUrl + "/api/watch-progress", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal((await afterAllProgressDelete.json()).total, 0);
 
   const addToLibrary = await postJson("/api/library", { mediaItemId: xtreamMovieId }, firstCookie);
   assert.equal(addToLibrary.status, 201);
@@ -601,6 +728,11 @@ try {
     [xtreamEpisodeId],
   );
   assert.equal(removedEpisodeSecrets.rows.length, 0, "Removing a source must cascade-delete encrypted episode stream data.");
+  const removedWatchProgress = await database.query(
+    "SELECT 1 FROM watch_progress WHERE media_item_id IN ($1, $2)",
+    [xtreamMovieId, xtreamEpisodeId],
+  );
+  assert.equal(removedWatchProgress.rows.length, 0, "Removing a source must cascade-delete watch progress.");
 
 
   const duplicate = await postJson("/api/auth/register", { email, password });

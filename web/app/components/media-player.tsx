@@ -16,6 +16,17 @@ type PlaybackSessionResponse = {
   error?: string;
 };
 
+type WatchProgressResponse = {
+  progress?: {
+    positionSeconds: number;
+    durationSeconds: number | null;
+    completedAt: string | null;
+  } | null;
+};
+
+const PROGRESS_SAVE_INTERVAL_SECONDS = 15;
+const RESUME_MIN_SECONDS = 15;
+
 export default function MediaPlayer({
   resource,
   onClose,
@@ -25,6 +36,7 @@ export default function MediaPlayer({
 }) {
   const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const saveProgressRef = useRef<() => Promise<void>>(async () => undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -44,6 +56,18 @@ export default function MediaPlayer({
     };
     let mpegtsPlayer: MpegTsPlayer | null = null;
     const video = videoRef.current;
+    let resumePositionSeconds = 0;
+    let restorePending = false;
+    let lastSavedPositionSeconds = 0;
+    let saveQueueRunning = false;
+    let pendingSaveJob: {
+      positionSeconds: number;
+      durationSeconds: number;
+      keepalive: boolean;
+      resolvers: Array<() => void>;
+    } | null = null;
+    let saveProgress: (force?: boolean) => Promise<void> = async () => undefined;
+
     const markReady = () => {
       if (!disposed) setLoading(false);
     };
@@ -53,23 +77,149 @@ export default function MediaPlayer({
         setLoading(false);
       }
     };
+    const restorePosition = () => {
+      if (!video || !restorePending || !Number.isFinite(video.duration) || video.duration <= 0) return;
+      const target = resumePositionSeconds;
+      restorePending = false;
+      resumePositionSeconds = 0;
+      if (target >= RESUME_MIN_SECONDS && target < Math.max(0, video.duration - 10)) {
+        try {
+          video.currentTime = target;
+          lastSavedPositionSeconds = target;
+        } catch {
+          // Some streaming engines only allow seeking after their first buffered range.
+        }
+      }
+    };
+
+    const timeUpdate = () => {
+      if (
+        resource.kind === "media" &&
+        video &&
+        Math.abs(video.currentTime - lastSavedPositionSeconds) >= PROGRESS_SAVE_INTERVAL_SECONDS
+      ) {
+        void saveProgress(false);
+      }
+    };
+    const pauseUpdate = () => {
+      if (resource.kind === "media") void saveProgress(true);
+    };
+    const endedUpdate = () => {
+      if (resource.kind === "media") void saveProgress(true);
+    };
+
     video?.addEventListener("canplay", markReady);
     video?.addEventListener("playing", markReady);
     video?.addEventListener("error", markVideoError);
+    video?.addEventListener("loadedmetadata", restorePosition);
+    video?.addEventListener("durationchange", restorePosition);
+    video?.addEventListener("timeupdate", timeUpdate);
+    video?.addEventListener("pause", pauseUpdate);
+    video?.addEventListener("ended", endedUpdate);
+
+    const runSaveQueue = async () => {
+      if (saveQueueRunning) return;
+      saveQueueRunning = true;
+      try {
+        while (pendingSaveJob) {
+          const job = pendingSaveJob;
+          pendingSaveJob = null;
+          try {
+            await fetch("/api/watch-progress/" + encodeURIComponent(resource.id), {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                positionSeconds: job.positionSeconds,
+                durationSeconds: job.durationSeconds,
+              }),
+              cache: "no-store",
+              keepalive: job.keepalive,
+            });
+          } catch {
+            // The current session keeps the latest local position and retries on a later update.
+          } finally {
+            job.resolvers.forEach((resolve) => resolve());
+          }
+        }
+      } finally {
+        saveQueueRunning = false;
+        if (pendingSaveJob) void runSaveQueue();
+      }
+    };
+
+    saveProgress = (force = false) => {
+      if (resource.kind !== "media" || !video || disposed) return Promise.resolve();
+      const positionSeconds = video.currentTime;
+      const durationSeconds = video.duration;
+      if (
+        !Number.isFinite(positionSeconds) ||
+        positionSeconds < 0 ||
+        !Number.isFinite(durationSeconds) ||
+        durationSeconds <= 0 ||
+        durationSeconds > 86_400
+      ) return Promise.resolve();
+      if (
+        force &&
+        !saveQueueRunning &&
+        !pendingSaveJob &&
+        Math.abs(positionSeconds - lastSavedPositionSeconds) < 1
+      ) return Promise.resolve();
+      if (
+        !force &&
+        Math.abs(positionSeconds - lastSavedPositionSeconds) < PROGRESS_SAVE_INTERVAL_SECONDS
+      ) return Promise.resolve();
+
+      lastSavedPositionSeconds = positionSeconds;
+      return new Promise<void>((resolve) => {
+        if (pendingSaveJob) {
+          pendingSaveJob.positionSeconds = positionSeconds;
+          pendingSaveJob.durationSeconds = durationSeconds;
+          pendingSaveJob.keepalive = pendingSaveJob.keepalive || force;
+          pendingSaveJob.resolvers.push(resolve);
+        } else {
+          pendingSaveJob = {
+            positionSeconds,
+            durationSeconds,
+            keepalive: force,
+            resolvers: [resolve],
+          };
+        }
+        void runSaveQueue();
+      });
+    };
+    saveProgressRef.current = () => saveProgress(true);
 
     async function startPlayback() {
       if (!video) return;
       setLoading(true);
       setError("");
 
+      const progressRequest = resource.kind === "media"
+        ? fetch("/api/watch-progress/" + encodeURIComponent(resource.id), {
+            cache: "no-store",
+            signal: controller.signal,
+          }).catch(() => null)
+        : Promise.resolve(null);
+
       try {
-        const response = await fetch("/api/playback/session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: resource.kind, id: resource.id }),
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const [response, progressResponse] = await Promise.all([
+          fetch("/api/playback/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ kind: resource.kind, id: resource.id }),
+            cache: "no-store",
+            signal: controller.signal,
+          }),
+          progressRequest,
+        ]);
+        if (resource.kind === "media" && progressResponse?.ok) {
+          const saved = await progressResponse.json() as WatchProgressResponse;
+          const progress = saved.progress;
+          if (progress && !progress.completedAt && Number.isFinite(progress.positionSeconds)) {
+            resumePositionSeconds = Math.max(0, progress.positionSeconds);
+            restorePending = resumePositionSeconds >= RESUME_MIN_SECONDS;
+          }
+        }
         const result = await response.json() as PlaybackSessionResponse;
         if (!response.ok || !result.playbackUrl || !result.streamType) {
           throw new Error(result.error || "Playback session could not be created.");
@@ -175,12 +325,18 @@ export default function MediaPlayer({
     void startPlayback();
 
     return () => {
+      if (resource.kind === "media") void saveProgress(true);
       disposed = true;
       controller.abort();
       hls?.destroy();
       video?.removeEventListener("canplay", markReady);
       video?.removeEventListener("playing", markReady);
       video?.removeEventListener("error", markVideoError);
+      video?.removeEventListener("loadedmetadata", restorePosition);
+      video?.removeEventListener("durationchange", restorePosition);
+      video?.removeEventListener("timeupdate", timeUpdate);
+      video?.removeEventListener("pause", pauseUpdate);
+      video?.removeEventListener("ended", endedUpdate);
       if (mpegtsPlayer) {
         mpegtsPlayer.pause();
         mpegtsPlayer.unload();
@@ -192,12 +348,20 @@ export default function MediaPlayer({
         video.removeAttribute("src");
         video.load();
       }
+      saveProgressRef.current = async () => undefined;
     };
   }, [resource.kind, resource.id, t]);
 
+  const requestClose = () => {
+    void (async () => {
+      await saveProgressRef.current();
+      onClose();
+    })();
+  };
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") requestClose();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -210,7 +374,7 @@ export default function MediaPlayer({
       aria-modal="true"
       aria-label={resource.title}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <section className="player-shell">
@@ -222,7 +386,7 @@ export default function MediaPlayer({
           <button
             className="player-close"
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label={t("player.close")}
             title={t("player.close")}
           >
@@ -248,7 +412,7 @@ export default function MediaPlayer({
           {error && (
             <div className="player-status player-status-error" role="alert">
               <span>{error}</span>
-              <button className="pill-button pill-button-light" type="button" onClick={onClose}>
+              <button className="pill-button pill-button-light" type="button" onClick={requestClose}>
                 {t("player.close")}
               </button>
             </div>
