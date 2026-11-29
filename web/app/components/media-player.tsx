@@ -80,14 +80,18 @@ export default function MediaPlayer({
           const module = await import("mpegts.js");
           if (disposed) return;
           const mpegts = module.default as unknown as {
-            getFeatureList: () => { mseLivePlayback: boolean };
+            getFeatureList: () => { msePlayback: boolean; mseLivePlayback: boolean };
             createPlayer: (
               source: { type: "mse"; isLive: boolean; url: string },
               config?: { enableWorker?: boolean; enableStashBuffer?: boolean; stashInitialSize?: number; xhrSetup?: (xhr: XMLHttpRequest) => void },
             ) => MpegTsPlayer;
             Events: { ERROR: string };
           };
-          if (!mpegts.getFeatureList().mseLivePlayback) {
+          const features = mpegts.getFeatureList();
+          const playbackSupported = resource.kind === "channel"
+            ? features.mseLivePlayback
+            : features.msePlayback;
+          if (!playbackSupported) {
             throw new Error("MPEG-TS playback is not supported by this browser.");
           }
           mpegtsPlayer = mpegts.createPlayer(
