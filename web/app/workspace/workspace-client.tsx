@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { LanguageSwitcher, localizeMessage, useI18n } from "@/src/lib/i18n";
 import type {
   MediaChannelSummary,
   MediaGuideProgramme,
@@ -15,19 +16,28 @@ const sections = ["Overview", "Discover", "Sources", "My library", "Live TV", "S
 type Section = (typeof sections)[number];
 
 const areas = [
-  { name: "Movies", detail: "Films, collections and watchlists" },
-  { name: "Series", detail: "Seasons, episodes and progress" },
-  { name: "Live TV", detail: "Channels and programme guide" },
+  { name: "Movies", nameKey: "workspace.movies", detailKey: "workspace.moviesDetail" },
+  { name: "Series", nameKey: "workspace.series", detailKey: "workspace.seriesDetail" },
+  { name: "Live TV", nameKey: "workspace.liveTv", detailKey: "workspace.liveTvDetail" },
 ];
 
-function providerName(providerKey: MediaProviderKey) {
-  return providerKey === "m3u" ? "M3U playlist" : "Xtream API";
+const sectionKeys: Record<Section, string> = {
+  Overview: "workspace.overview",
+  Discover: "workspace.discover",
+  Sources: "workspace.sources",
+  "My library": "workspace.library",
+  "Live TV": "workspace.liveTv",
+  Settings: "workspace.settings",
+};
+
+function providerName(providerKey: MediaProviderKey, t: (key: string) => string) {
+  return providerKey === "m3u" ? t("sources.m3u") : t("sources.xtream");
 }
 
-function syncLabel(source: MediaSourceSummary) {
-  if (source.syncStatus === "failed") return "Last sync failed";
-  if (source.syncStatus === "success") return source.channelCount + " channels imported";
-  return "Not synchronised";
+function syncLabel(source: MediaSourceSummary, t: (key: string) => string) {
+  if (source.syncStatus === "failed") return t("sources.lastSyncFailed");
+  if (source.syncStatus === "success") return t("sources.channelCount").replace("{count}", String(source.channelCount));
+  return t("sources.notSynced");
 }
 
 export default function WorkspaceClient({
@@ -57,6 +67,9 @@ export default function WorkspaceClient({
   const [syncingSourceId, setSyncingSourceId] = useState<string | null>(null);
   const [syncingEpgSourceId, setSyncingEpgSourceId] = useState<string | null>(null);
   const router = useRouter();
+  const { locale, t } = useI18n();
+  const dateLocale = locale === "cs" ? "cs-CZ" : "en-GB";
+  const sectionName = t(sectionKeys[section]);
 
   useEffect(() => {
     if (section !== "Live TV") return;
@@ -78,7 +91,7 @@ export default function WorkspaceClient({
           }),
         ]);
         const channelResult = await channelResponse.json() as { channels?: MediaChannelSummary[]; error?: string };
-        if (!channelResponse.ok) throw new Error(channelResult.error || "Channels could not be loaded.");
+        if (!channelResponse.ok) throw new Error(localizeMessage(channelResult.error || t("error.channelLoad"), locale));
         setChannels(channelResult.channels ?? []);
 
         if (guideResponse.ok) {
@@ -89,7 +102,7 @@ export default function WorkspaceClient({
         }
       } catch (error) {
         if (controller.signal.aborted) return;
-        setChannelError(error instanceof Error ? error.message : "Channels could not be loaded.");
+        setChannelError(localizeMessage(error instanceof Error ? error.message : t("error.channelLoad"), locale));
       } finally {
         if (!controller.signal.aborted) {
           setChannelsLoading(false);
@@ -132,7 +145,7 @@ export default function WorkspaceClient({
       });
       const result = await response.json() as { source?: MediaSourceSummary; error?: string };
       if (!response.ok || !result.source) {
-        setSourceError(result.error || "The source could not be saved.");
+        setSourceError(localizeMessage(result.error || t("error.sourceSave"), locale));
         return;
       }
 
@@ -142,9 +155,9 @@ export default function WorkspaceClient({
       setServerUrl("");
       setUsername("");
       setPassword("");
-      setSourceNotice("Source saved. Run synchronisation to import its channels.");
+      setSourceNotice(t("sources.savedNotice"));
     } catch {
-      setSourceError("The service could not be reached. Check the connection and try again.");
+      setSourceError(t("error.network"));
     } finally {
       setSourceBusy(false);
     }
@@ -161,12 +174,12 @@ export default function WorkspaceClient({
       });
       const result = await response.json() as { source?: MediaSourceSummary; error?: string };
       if (!response.ok || !result.source) {
-        setSourceError(result.error || "The source could not be updated.");
+        setSourceError(localizeMessage(result.error || t("error.sourceUpdate"), locale));
         return;
       }
       setSources((current) => current.map((item) => item.id === source.id ? result.source! : item));
     } catch {
-      setSourceError("The service could not be reached. Try again.");
+      setSourceError(t("error.networkShort"));
     }
   }
 
@@ -184,10 +197,10 @@ export default function WorkspaceClient({
         error?: string;
       };
       if (!response.ok || !result.source) {
-        setSourceError(result.error || "The source could not be synchronised.");
+        setSourceError(localizeMessage(result.error || t("error.sourceSync"), locale));
         setSources((current) => current.map((item) =>
           item.id === source.id
-            ? { ...item, syncStatus: "failed" as const, lastSyncError: result.error || "Sync failed." }
+            ? { ...item, syncStatus: "failed" as const, lastSyncError: localizeMessage(result.error || t("error.syncFailed"), locale) }
             : item,
         ));
         return;
@@ -196,7 +209,7 @@ export default function WorkspaceClient({
       setSources((current) => current.map((item) =>
         item.id === source.id ? result.source! : item,
       ));
-      setSourceNotice((result.imported ?? 0) + " channels imported from " + source.displayName + ". Synchronise EPG again to refresh programme data.");
+      setSourceNotice(t("sources.syncSuccess").replace("{count}", String(result.imported ?? 0)).replace("{name}", source.displayName));
       setGuideProgrammes((current) => current.filter((programme) => programme.sourceId !== source.id));
       if (section === "Live TV") {
         const channelResponse = await fetch("/api/channels?limit=500", { cache: "no-store" });
@@ -204,7 +217,7 @@ export default function WorkspaceClient({
         if (channelResponse.ok) setChannels(channelResult.channels ?? []);
       }
     } catch {
-      setSourceError("The provider could not be reached. Check the URL and provider credentials.");
+      setSourceError(t("error.provider"));
     } finally {
       setSyncingSourceId(null);
     }
@@ -220,10 +233,10 @@ export default function WorkspaceClient({
       });
       const result = await response.json() as { imported?: number; error?: string };
       if (!response.ok) {
-        setSourceError(result.error || "The EPG could not be synchronised.");
+        setSourceError(localizeMessage(result.error || t("error.epgSync"), locale));
         return;
       }
-      setSourceNotice((result.imported ?? 0) + " programme records imported from " + source.displayName + ".");
+      setSourceNotice(t("sources.epgSuccess").replace("{count}", String(result.imported ?? 0)).replace("{name}", source.displayName));
       if (section === "Live TV") {
         const guideResponse = await fetch("/api/guide", { cache: "no-store" });
         if (guideResponse.ok) {
@@ -232,46 +245,46 @@ export default function WorkspaceClient({
         }
       }
     } catch {
-      setSourceError("The provider EPG could not be reached. Check the source configuration.");
+      setSourceError(t("error.epgProvider"));
     } finally {
       setSyncingEpgSourceId(null);
     }
   }
 
   async function removeSource(source: MediaSourceSummary) {
-    if (!window.confirm("Remove “" + source.displayName + "” and its saved credentials?")) return;
+    if (!window.confirm(t("sources.removeConfirm").replace("{name}", source.displayName))) return;
     setSourceError("");
     setSourceNotice("");
     try {
       const response = await fetch("/api/sources/" + source.id, { method: "DELETE" });
       const result = await response.json() as { error?: string };
       if (!response.ok) {
-        setSourceError(result.error || "The source could not be removed.");
+        setSourceError(localizeMessage(result.error || t("error.sourceRemove"), locale));
         return;
       }
       setSources((current) => current.filter((item) => item.id !== source.id));
       setChannels((current) => current.filter((channel) => channel.sourceId !== source.id));
-      setSourceNotice("Source, imported channels and encrypted credentials were removed.");
+      setSourceNotice(t("sources.removed"));
     } catch {
-      setSourceError("The service could not be reached. Try again.");
+      setSourceError(t("error.networkShort"));
     }
   }
 
   const filteredAreas = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase();
+    const normalized = query.trim().toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US");
     if (!normalized) return areas;
     return areas.filter((area) =>
-      `${area.name} ${area.detail}`.toLocaleLowerCase().includes(normalized),
+      `${t(area.nameKey)} ${t(area.detailKey)}`.toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US").includes(normalized),
     );
-  }, [query]);
+  }, [query, locale, t]);
 
   const filteredChannels = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase();
+    const normalized = query.trim().toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US");
     if (!normalized) return channels;
     return channels.filter((channel) =>
-      `${channel.title} ${channel.groupTitle} ${channel.sourceName}`.toLocaleLowerCase().includes(normalized),
+      `${channel.title} ${channel.groupTitle} ${channel.sourceName}`.toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US").includes(normalized),
     );
-  }, [channels, query]);
+  }, [channels, query, locale]);
 
   const guideByChannel = useMemo(() => {
     const now = Date.now();
@@ -299,12 +312,12 @@ export default function WorkspaceClient({
   return (
     <main className="workspace">
       <aside className="workspace-sidebar">
-        <Link className="wordmark" href="/" aria-label="NMCTV home">
+        <Link className="wordmark" href="/" aria-label={t("nav.home")}>
           <span className="brand-mark" aria-hidden="true"><span /></span>
           <span>NMCTV</span>
         </Link>
-        <p className="sidebar-label">YOUR SPACE</p>
-        <nav className="workspace-nav" aria-label="Workspace sections">
+        <p className="sidebar-label">{t("workspace.yourSpace")}</p>
+        <nav className="workspace-nav" aria-label={t("workspace.sections")}>
           {sections.map((item) => (
             <button
               className={section === item ? "nav-pill nav-pill-active" : "nav-pill"}
@@ -314,42 +327,43 @@ export default function WorkspaceClient({
               aria-current={section === item ? "page" : undefined}
             >
               <span className="nav-indicator" aria-hidden="true" />
-              {item}
+              {t(sectionKeys[item])}
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
           <span className="connection-indicator">
-            <i aria-hidden="true" />{enabledSources} active sources
+            <i aria-hidden="true" />{t("workspace.activeSources").replace("{count}", String(enabledSources))}
           </span>
           <span className="connection-indicator">
-            <i aria-hidden="true" />{totalImportedChannels} imported channels
+            <i aria-hidden="true" />{t("workspace.importedChannels").replace("{count}", String(totalImportedChannels))}
           </span>
-          <Link className="sidebar-back" href="/">← Back to NMCTV</Link>
+          <Link className="sidebar-back" href="/">← {locale === "cs" ? "Zpět na NMCTV" : "Back to NMCTV"}</Link>
         </div>
       </aside>
 
       <section className="workspace-main">
         <header className="workspace-header">
           <div>
-            <p className="eyebrow">PERSONAL MEDIA SPACE</p>
-            <h1>{section}</h1>
+            <p className="eyebrow">{t("workspace.personalSpace")}</p>
+            <h1>{sectionName}</h1>
           </div>
           <div className="workspace-tools">
-            <label className="search-field">
+            <label className="search-field" aria-label={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterAreas")}>
               <span aria-hidden="true">⌕</span>
               <input
-                aria-label={section === "Live TV" ? "Filter channels" : "Filter media areas"}
+                aria-label={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterAreas")}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={section === "Live TV" ? "Filter channels" : "Filter your space"}
+                placeholder={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterSpace")}
                 value={query}
               />
               <kbd>/</kbd>
             </label>
             <div className="workspace-account">
+              <LanguageSwitcher />
               <span title={user.email}>{user.displayName || user.email}</span>
               <button className="pill-button pill-button-quiet logout-button" onClick={signOut} type="button">
-                Sign out
+                {t("workspace.signOut")}
               </button>
             </div>
           </div>
@@ -359,21 +373,20 @@ export default function WorkspaceClient({
           <>
             <section className="workspace-intro">
               <div>
-                <p className="eyebrow">WELCOME TO YOUR WORKSPACE</p>
-                <h2>All your media.<br /><span>One place.</span></h2>
+                <p className="eyebrow">{t("workspace.welcome")}</p>
+                <h2>{t("workspace.allMedia")}<br /><span>{t("workspace.onePlace")}</span></h2>
                 <p className="workspace-copy">
-                  Connect your M3U or Xtream source and import its channel list.
-                  Your provider credentials and stream addresses stay encrypted at rest.
+                  {t("workspace.intro")}
                 </p>
               </div>
               <div className="version-stamp">
-                <span>NMCTV</span><strong>1.0.0</strong><small>WEB PLATFORM</small>
+                <span>NMCTV</span><strong>1.0.0</strong><small>{t("workspace.platform")}</small>
               </div>
             </section>
 
             <div className="section-bar">
-              <div><p className="eyebrow">MEDIA AREAS</p><h3>Explore your space</h3></div>
-              <span className="muted-count">{totalImportedChannels} channels imported</span>
+              <div><p className="eyebrow">{t("workspace.mediaAreas")}</p><h3>{t("workspace.exploreSpace")}</h3></div>
+              <span className="muted-count">{t("workspace.channelsImported").replace("{count}", String(totalImportedChannels))}</span>
             </div>
 
             <div className="destination-list">
@@ -390,15 +403,15 @@ export default function WorkspaceClient({
                   >
                     <span className="destination-index">{String(index + 1).padStart(2, "0")}</span>
                     <span className="destination-copy">
-                      <strong>{area.name}</strong><small>{area.detail}</small>
+                      <strong>{t(area.nameKey)}</strong><small>{t(area.detailKey)}</small>
                     </span>
-                    <span className="destination-state">{configured ? "Content imported" : "No content imported"}</span>
+                    <span className="destination-state">{configured ? t("workspace.contentImported") : t("workspace.noContent")}</span>
                     <span className="feature-arrow" aria-hidden="true">↗</span>
                   </button>
                 );
               })}
               {filteredAreas.length === 0 && (
-                <p className="empty-note">No media areas match that filter.</p>
+                <p className="empty-note">{t("workspace.noMatches")}</p>
               )}
             </div>
           </>
@@ -406,26 +419,25 @@ export default function WorkspaceClient({
           <section className="source-manager">
             <div className="source-heading">
               <div>
-                <p className="eyebrow">PRIVATE CONNECTIONS</p>
-                <h2>Your sources</h2>
+                <p className="eyebrow">{t("sources.privateConnections")}</p>
+                <h2>{t("sources.yourSources")}</h2>
               </div>
-              <span className="muted-count">{sources.length} saved</span>
+              <span className="muted-count">{t("sources.saved").replace("{count}", String(sources.length))}</span>
             </div>
 
             <p className="source-description">
-              Add an M3U playlist or Xtream account. NMCTV validates public provider
-              addresses before connecting. Credentials and imported stream URLs are encrypted.
+              {t("sources.description")}
             </p>
 
             <form className="source-form" onSubmit={saveSource}>
-              <div className="source-provider-switch" role="group" aria-label="Source type">
+              <div className="source-provider-switch" role="group" aria-label={t("sources.type")}>
                 <button
                   className={providerKey === "m3u" ? "source-provider-button source-provider-active" : "source-provider-button"}
                   type="button"
                   aria-pressed={providerKey === "m3u"}
                   onClick={() => { setProviderKey("m3u"); setSourceError(""); }}
                 >
-                  M3U playlist
+                  {t("sources.m3u")}
                 </button>
                 <button
                   className={providerKey === "xtream" ? "source-provider-button source-provider-active" : "source-provider-button"}
@@ -433,18 +445,18 @@ export default function WorkspaceClient({
                   aria-pressed={providerKey === "xtream"}
                   onClick={() => { setProviderKey("xtream"); setSourceError(""); }}
                 >
-                  Xtream API
+                  {t("sources.xtream")}
                 </button>
               </div>
 
               <label className="source-field">
-                <span>SOURCE NAME</span>
+                <span>{t("sources.name")}</span>
                 <input
                   className="auth-input"
                   autoComplete="off"
                   maxLength={60}
                   onChange={(event) => setDisplayName(event.target.value)}
-                  placeholder="e.g. Home TV"
+                  placeholder={t("sources.namePlaceholder")}
                   required
                   value={displayName}
                 />
@@ -452,7 +464,7 @@ export default function WorkspaceClient({
 
               {providerKey === "m3u" ? (
                 <label className="source-field">
-                  <span>PLAYLIST URL</span>
+                  <span>{t("sources.playlistUrl")}</span>
                   <input
                     className="auth-input"
                     autoComplete="url"
@@ -467,7 +479,7 @@ export default function WorkspaceClient({
               ) : (
                 <>
                   <label className="source-field">
-                    <span>SERVER URL</span>
+                    <span>{t("sources.serverUrl")}</span>
                     <input
                       className="auth-input"
                       autoComplete="url"
@@ -481,7 +493,7 @@ export default function WorkspaceClient({
                   </label>
                   <div className="source-credentials">
                     <label className="source-field">
-                      <span>USERNAME</span>
+                      <span>{t("sources.username")}</span>
                       <input
                         className="auth-input"
                         autoComplete="username"
@@ -492,7 +504,7 @@ export default function WorkspaceClient({
                       />
                     </label>
                     <label className="source-field">
-                      <span>PASSWORD</span>
+                      <span>{t("sources.password")}</span>
                       <input
                         className="auth-input"
                         autoComplete="new-password"
@@ -512,33 +524,33 @@ export default function WorkspaceClient({
 
               <div className="source-form-footer">
                 <p className="auth-note">
-                  Sync imports up to 5,000 channel records. EPG, live playback and on-demand catalogues are separate modules.
+                  {t("sources.help")}
                 </p>
                 <button className="pill-button pill-button-light source-submit" disabled={sourceBusy} type="submit">
-                  {sourceBusy ? "Saving…" : "Save source"}
+                  {sourceBusy ? t("sources.saving") : t("sources.save")}
                 </button>
               </div>
             </form>
 
             <div className="source-list">
               <div className="source-list-heading">
-                <p className="eyebrow">SAVED SOURCES</p>
+                <p className="eyebrow">{t("sources.savedHeading")}</p>
                 <span>{sources.length}</span>
               </div>
               {sources.length === 0 ? (
-                <p className="source-empty">No sources yet. Add your first private media connection above.</p>
+                <p className="source-empty">{t("sources.none")}</p>
               ) : sources.map((source) => (
                 <div className="source-row" key={source.id}>
                   <span className="source-type-mark" aria-hidden="true">{source.providerKey === "m3u" ? "M3U" : "XT"}</span>
                   <div className="source-row-copy">
                     <strong>{source.displayName}</strong>
                     <small>
-                      {providerName(source.providerKey)} · {source.enabled ? "Enabled" : "Paused"} · {syncLabel(source)}
+                      {providerName(source.providerKey, t)} · {source.enabled ? t("sources.enabled") : t("sources.paused")} · {syncLabel(source, t)}
                     </small>
                     {source.lastSyncedAt && (
-                      <small>Last synced {new Date(source.lastSyncedAt).toLocaleString()}</small>
+                      <small>{t("sources.lastSynced").replace("{date}", new Date(source.lastSyncedAt).toLocaleString(dateLocale))}</small>
                     )}
-                    {source.lastSyncError && <small className="source-error-detail">{source.lastSyncError}</small>}
+                    {source.lastSyncError && <small className="source-error-detail">{localizeMessage(source.lastSyncError, locale)}</small>}
                   </div>
                   <div className="source-row-actions">
                     <button
@@ -547,7 +559,7 @@ export default function WorkspaceClient({
                       onClick={() => void syncSource(source)}
                       type="button"
                     >
-                      {syncingSourceId === source.id ? "Syncing…" : "Sync"}
+                      {syncingSourceId === source.id ? t("sources.syncing") : t("sources.sync")}
                     </button>
                     <button
                       className="pill-button pill-button-quiet source-action"
@@ -555,7 +567,7 @@ export default function WorkspaceClient({
                       onClick={() => void syncEpgSource(source)}
                       type="button"
                     >
-                      {syncingEpgSourceId === source.id ? "EPG…" : "Sync EPG"}
+                      {syncingEpgSourceId === source.id ? t("sources.syncingEpg") : t("sources.syncEpg")}
                     </button>
                     <button
                       className="pill-button pill-button-quiet source-action"
@@ -563,7 +575,7 @@ export default function WorkspaceClient({
                       onClick={() => void toggleSource(source)}
                       type="button"
                     >
-                      {source.enabled ? "Pause" : "Enable"}
+                      {source.enabled ? t("sources.pause") : t("sources.enable")}
                     </button>
                     <button
                       className="pill-button pill-button-quiet source-action"
@@ -571,7 +583,7 @@ export default function WorkspaceClient({
                       onClick={() => void removeSource(source)}
                       type="button"
                     >
-                      Remove
+                      {t("sources.remove")}
                     </button>
                   </div>
                 </div>
@@ -582,35 +594,35 @@ export default function WorkspaceClient({
           <section className="channel-manager">
             <div className="source-heading">
               <div>
-                <p className="eyebrow">IMPORTED CHANNELS</p>
-                <h2>Live TV</h2>
+                <p className="eyebrow">{t("live.imported")}</p>
+                <h2>{t("workspace.liveTv")}</h2>
               </div>
-              <span className="muted-count">{filteredChannels.length} shown · {totalImportedChannels} total</span>
+              <span className="muted-count">{t("live.shownTotal").replace("{shown}", String(filteredChannels.length)).replace("{total}", String(totalImportedChannels))}</span>
             </div>
 
             <div className="channel-toolbar">
               <p className="source-description">
-                Channel metadata is imported from your enabled sources. Stream URLs remain encrypted and are not exposed in this list.
+                {t("live.description")}
               </p>
               <button
                 className="pill-button pill-button-quiet source-action"
                 onClick={() => setSection("Sources")}
                 type="button"
               >
-                Manage sources
+                {t("sources.manage")}
               </button>
             </div>
 
             {channelError && <p className="auth-message" role="alert">{channelError}</p>}
             {channelsLoading ? (
-              <p className="source-empty">Loading your channel list…</p>
+              <p className="source-empty">{t("live.loading")}</p>
             ) : filteredChannels.length === 0 ? (
               <div className="channel-empty">
-                <p className="eyebrow">NOTHING IMPORTED YET</p>
-                <h3>Bring your channels together.</h3>
-                <p>Add a source and synchronise it to import the channel list into your private workspace.</p>
+                <p className="eyebrow">{t("live.emptyEyebrow")}</p>
+                <h3>{t("live.emptyTitle")}</h3>
+                <p>{t("live.emptyCopy")}</p>
                 <button className="pill-button pill-button-light source-open-button" onClick={() => setSection("Sources")} type="button">
-                  Add or sync a source
+                  {t("live.addOrSync")}
                 </button>
               </div>
             ) : (
@@ -624,16 +636,16 @@ export default function WorkspaceClient({
                       <strong>{channel.title}</strong>
                       <small>{channel.groupTitle} · {channel.sourceName}</small>
                       {guide?.current && (
-                        <small>NOW · {guide.current.title}</small>
+                        <small>{t("live.now")} · {guide.current.title}</small>
                       )}
                       {!guide?.current && guide?.next && (
-                        <small>NEXT · {new Date(guide.next.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {guide.next.title}</small>
+                        <small>{t("live.next")} · {new Date(guide.next.startsAt).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" })} · {guide.next.title}</small>
                       )}
                       {!guide?.current && !guide?.next && !guideLoading && (
-                        <small>Programme data not available</small>
+                        <small>{t("live.unavailable")}</small>
                       )}
                     </div>
-                    <span className="channel-state">{guide?.current ? "On air" : "Imported"}</span>
+                    <span className="channel-state">{guide?.current ? t("live.onAir") : t("live.importedState")}</span>
                   </div>
                   );
                 })}
@@ -642,24 +654,24 @@ export default function WorkspaceClient({
           </section>
         ) : (
           <section className="empty-workspace">
-            <p className="eyebrow">NMCTV FOUNDATION</p>
+            <p className="eyebrow">{t("empty.foundation")}</p>
             <h2>
               {section === "My library"
-                ? "Your library starts here."
-                : "Your preferences belong here."}
+                ? t("empty.libraryTitle")
+                : t("empty.settingsTitle")}
             </h2>
             <p>
               {section === "Settings"
-                ? "Account, subscription and playback preferences will be managed here when the online service layer is connected."
-                : "This area is prepared for the NMCTV media catalogue API. No demo media or fictitious account data is displayed."}
+                ? t("empty.settingsCopy")
+                : t("empty.libraryCopy")}
             </p>
-            <span className="status-line"><i aria-hidden="true" />Service integration pending</span>
+            <span className="status-line"><i aria-hidden="true" />{t("empty.pending")}</span>
           </section>
         )}
 
         <footer className="workspace-footer">
-          <span>NMCTV · WEB PLATFORM</span>
-          <span>Sources: <strong>{enabledSources} active</strong> · Channels: <strong>{totalImportedChannels} imported</strong></span>
+          <span>NMCTV · {t("workspace.platform")}</span>
+          <span>{t("footer.sources").replace("{count}", String(enabledSources))} · {t("footer.channels").replace("{count}", String(totalImportedChannels))}</span>
         </footer>
       </section>
     </main>

@@ -308,3 +308,40 @@ h1, h2, h3, p { margin-top: 0; }
   .channel-row { gap:10px; }
   .channel-state { display:none; }
 }
+
+
+/* Persistent English / Czech locale switch */
+.topbar-actions { display:flex; align-items:center; gap:12px; }
+.locale-switch {
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  padding:3px;
+  border:1px solid var(--line);
+  border-radius:var(--pill);
+  background:var(--surface);
+}
+.locale-button {
+  min-width:34px;
+  min-height:30px;
+  padding:0 10px;
+  border:0;
+  border-radius:var(--pill);
+  background:transparent;
+  color:var(--muted);
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.04em;
+  cursor:pointer;
+  transition:background .18s ease, color .18s ease;
+}
+.locale-button:hover { color:var(--text); }
+.locale-button-active { background:#e8eaee; color:#14161a; }
+.locale-button:focus-visible { outline:2px solid rgba(255,255,255,.7); outline-offset:2px; }
+.auth-footer-actions { display:flex; align-items:center; gap:12px; }
+.auth-footer-actions .locale-button { min-height:26px; min-width:30px; }
+@media (max-width:760px) {
+  .topbar-actions { gap:7px; }
+  .topbar-actions .locale-button { min-width:30px; padding:0 8px; }
+  .topbar-actions .locale-switch { gap:1px; }
+}

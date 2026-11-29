@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+  <string name="settings_playback_subtitle_auto_sync">Automatická synchronizace titulků</string>
+  <string name="settings_playback_subtitle_auto_sync_description">Sladit časování titulků vybraných z doplňku s časováním titulků vložených ve videu.</string>
+  <string name="settings_playback_auto_sync_mode_aggressive">Hledání synchronizace: důkladné</string>
+  <string name="settings_playback_auto_sync_mode_aggressive_description">Před synchronizací porovnává další titulky a vložené stopy, aby našlo přesnější shodu. Použijí se pouze dostatečně jisté shody.</string>
+  <string name="settings_playback_auto_sync_mode_passive">Hledání synchronizace: rychlé</string>
+  <string name="settings_playback_auto_sync_mode_passive_description">Dříve použije první výraznou shodu. Stejně jako u důkladného hledání se použijí pouze dostatečně jisté shody.</string>
+  <string name="settings_playback_auto_sync_tolerance">Tolerance automatické synchronizace: %1$s</string>
+  <string name="settings_playback_auto_sync_tolerance_description">Zachovat původní časování titulků, pokud by se při synchronizaci posunulo nejvýše o tuto hodnotu. Klepnutím změňte.</string>
+  <string name="settings_playback_auto_sync_tolerance_off">Vypnuto</string>
+  <string name="settings_playback_auto_sync_tolerance_value">%1$d ms</string>
+</resources>

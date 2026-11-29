@@ -1,0 +1,10 @@
+"Home" = "Home";
+"Search" = "Search";
+"Library" = "Library";
+"Settings" = "Settings";
+"profile_pin_retry_after" = "Try again in %d seconds.";
+"profile_pin_incorrect" = "Incorrect PIN.";
+"profile_pin_title" = "Enter PIN for %@";
+"profile_pin_placeholder" = "4-digit PIN";
+"common_cancel" = "Cancel";
+"profile_unlock" = "Unlock";

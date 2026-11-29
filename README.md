@@ -26,10 +26,16 @@ For frontend-only development:
     npm install
     npm run dev
 
-More details are in web/README.md. NMCTV includes email/password registration,
-secure session cookies, encrypted M3U/Xtream source management and channel-list
-synchronisation with a private Live TV channel browser. EPG and playback remain
-future work.
+The web interface is available in English and Czech. It uses a saved EN/CZ
+language choice and can select a first language from the browser preferences.
+The common Compose UI, Android app label, iOS SwiftUI shell and downloads widget
+also include Czech resources. More details are in web/README.md
+(Czech guide: web/README.cs.md).
+
+NMCTV includes email/password registration, secure session cookies, encrypted
+M3U/Xtream source management, channel synchronisation and an XMLTV programme
+guide. Video playback, VOD/catalogue import, billing and a public production
+deployment remain future work.
 
 ## Repository layout
 

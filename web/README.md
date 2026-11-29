@@ -51,9 +51,23 @@ outside Git and PostgreSQL. Losing the key makes stored provider credentials
 and stream URLs unrecoverable. Use a unique key per deployment and include it
 in your secure backup and rotation plan.
 
+## Languages
+
+The web UI supports English and Czech. A saved EN/CZ choice takes precedence;
+on a first visit, the app uses the first supported language in the browser's
+`Accept-Language` preference list and falls back to English. The language
+switch is available on the landing page, sign-in page and inside the workspace.
+The selected language is stored in the `nmctv_locale` cookie.
+
+The native Compose app includes Czech resources for all common English strings,
+including the custom NMCTV screen, player, subtitle, server, party, MDBList and
+settings resources. The Android app label, iOS SwiftUI shell, native profile PIN
+prompts, local-network permission reason and downloads Live Activity widget are
+also localised in English and Czech.
+
 ## Included foundation
 
-- Responsive marketing entry, registration, login and protected workspace
+- Responsive marketing entry, registration, login and protected workspace in EN/CZ
 - Hashed password storage, HTTP-only database-backed sessions and auth throttling
 - M3U and Xtream source management with encrypted credentials
 - Safe provider fetch, M3U/Xtream parsers and workspace-scoped channel sync

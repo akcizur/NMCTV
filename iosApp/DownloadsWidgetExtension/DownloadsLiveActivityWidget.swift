@@ -91,10 +91,10 @@ struct DownloadsLiveActivityWidget: Widget {
 
     private func statusLabel(_ status: String) -> String {
         switch status.lowercased() {
-        case "downloading": return "Downloading"
-        case "paused": return "Paused"
-        case "failed": return "Failed"
-        default: return "Active"
+        case "downloading": return NSLocalizedString("download_status_downloading", comment: "Download status")
+        case "paused": return NSLocalizedString("download_status_paused", comment: "Download status")
+        case "failed": return NSLocalizedString("download_status_failed", comment: "Download status")
+        default: return NSLocalizedString("download_status_active", comment: "Download status")
         }
     }
 
@@ -172,10 +172,10 @@ private struct DownloadActivityLockScreenView: View {
 
     private func statusLabel(_ status: String) -> String {
         switch status.lowercased() {
-        case "downloading": return "Downloading"
-        case "paused": return "Paused"
-        case "failed": return "Failed"
-        default: return "Active"
+        case "downloading": return NSLocalizedString("download_status_downloading", comment: "Download status")
+        case "paused": return NSLocalizedString("download_status_paused", comment: "Download status")
+        case "failed": return NSLocalizedString("download_status_failed", comment: "Download status")
+        default: return NSLocalizedString("download_status_active", comment: "Download status")
         }
     }
 
