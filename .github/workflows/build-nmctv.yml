@@ -43,11 +43,20 @@ jobs:
         with:
           submodules: false
           lfs: false
+      - name: Remove stale upstream gitlink
+        run: |
+          git update-index --force-remove libass-android || true
+          rm -rf libass-android
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
+      - name: Install Linux media build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Prepare optional local configuration file
