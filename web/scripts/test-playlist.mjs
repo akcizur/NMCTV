@@ -3,7 +3,7 @@ import { parseM3UPlaylist, parseM3UPlaylistDocument, buildXtreamApiUrl, buildXtr
 import { parseXmltv } from "../src/lib/xmltv.ts";
 import { isPublicIpAddress, isValidProviderByteRange } from "../src/lib/provider-fetch.ts";
 import { isHlsMimeType, isHlsPlaylistUrl, rewriteHlsPlaylist } from "../src/lib/hls-playlist.ts";
-import { detectMediaStreamType } from "../src/lib/stream-type.ts";
+import { detectMediaStreamType, needsMediaStreamTypeProbe } from "../src/lib/stream-type.ts";
 
 const m3u = [
   '#EXTM3U url-tvg="https://guide.example.test/xmltv.xml"',
@@ -93,6 +93,12 @@ assert.equal(detectMediaStreamType("https://cdn.example.test/live/channel.ts?aut
 assert.equal(detectMediaStreamType("https://cdn.example.test/archive/video.m2ts"), "mpegts");
 assert.equal(detectMediaStreamType("https://cdn.example.test/movie.flv"), "mpegts");
 assert.equal(detectMediaStreamType("https://cdn.example.test/movie.mp4"), "file");
+assert.equal(detectMediaStreamType("https://cdn.example.test/live/stream?id=7", "application/vnd.apple.mpegurl"), "hls");
+assert.equal(detectMediaStreamType("https://cdn.example.test/live/stream?id=7", "video/mp2t"), "mpegts");
+assert.equal(detectMediaStreamType("https://cdn.example.test/live/stream?id=7", "video/mp4"), "file");
+assert.equal(needsMediaStreamTypeProbe("https://cdn.example.test/live/stream?id=7"), true);
+assert.equal(needsMediaStreamTypeProbe("https://cdn.example.test/live/channel.m3u8?id=7"), false);
+assert.equal(needsMediaStreamTypeProbe("https://cdn.example.test/movie.mp4"), false);
 assert.equal(detectMediaStreamType("javascript:alert(1)"), "file");
 
 const hlsPlaylist = [
