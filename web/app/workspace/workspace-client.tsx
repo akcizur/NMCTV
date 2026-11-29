@@ -155,7 +155,7 @@ export default function WorkspaceClient({
       setServerUrl("");
       setUsername("");
       setPassword("");
-      setSourceNotice(locale === "cs" ? t("sources.savedNotice"));
+      setSourceNotice(t("sources.savedNotice"));
     } catch {
       setSourceError(t("error.network"));
     } finally {
@@ -282,9 +282,9 @@ export default function WorkspaceClient({
     const normalized = query.trim().toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US");
     if (!normalized) return channels;
     return channels.filter((channel) =>
-      `${channel.title} ${channel.groupTitle} ${channel.sourceName}`.toLocaleLowerCase().includes(normalized),
+      `${channel.title} ${channel.groupTitle} ${channel.sourceName}`.toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US").includes(normalized),
     );
-  }, [channels, query]);
+  }, [channels, query, locale]);
 
   const guideByChannel = useMemo(() => {
     const now = Date.now();
