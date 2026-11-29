@@ -70,7 +70,7 @@ const nativeResourceFiles = [
 
 function parseNativeStrings(xml, file) {
   const values = new Map();
-  const matcher = /<string\\s+name="([^"]+)"[^>]*>([\\s\\S]*?)<\\/string>/g;
+  const matcher = /<string\s+name="([^"]+)"[^>]*>([\s\S]*?)<\/string>/g;
   for (const match of xml.matchAll(matcher)) {
     assert.ok(!values.has(match[1]), file + " contains duplicate resource key " + match[1]);
     values.set(match[1], match[2].trim());
@@ -79,7 +79,7 @@ function parseNativeStrings(xml, file) {
 }
 
 function formatArguments(value) {
-  return [...value.matchAll(/%(\\d+\\$)?[0-9.]*[a-zA-Z]/g)]
+  return [...value.matchAll(/%(\d+\$)?[0-9.]*[a-zA-Z]/g)]
     .map((match) => match[0])
     .sort();
 }
