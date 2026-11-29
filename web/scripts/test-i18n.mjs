@@ -57,6 +57,53 @@ for (const match of sectionKeysBlock.matchAll(/:\s*"([^"]+)"/g)) {
   assert.ok(enSet.has(match[1]), "Missing section translation: " + match[1]);
 }
 
+const nativeResourceFiles = [
+  "strings.xml",
+  "strings_pip.xml",
+  "autosync_strings.xml",
+  "autosync_toast_strings.xml",
+  "strings_mdblist.xml",
+  "strings_party.xml",
+  "strings_ratings.xml",
+  "strings_servers.xml",
+];
+
+function parseNativeStrings(xml, file) {
+  const values = new Map();
+  const matcher = /<string\\s+name="([^"]+)"[^>]*>([\\s\\S]*?)<\\/string>/g;
+  for (const match of xml.matchAll(matcher)) {
+    assert.ok(!values.has(match[1]), file + " contains duplicate resource key " + match[1]);
+    values.set(match[1], match[2].trim());
+  }
+  return values;
+}
+
+function formatArguments(value) {
+  return [...value.matchAll(/%(\\d+\\$)?[0-9.]*[a-zA-Z]/g)]
+    .map((match) => match[0])
+    .sort();
+}
+
+let nativeBaseKeyCount = 0;
+for (const file of nativeResourceFiles) {
+  const [english, czech] = await Promise.all([
+    read("../composeApp/src/commonMain/composeResources/values/" + file),
+    read("../composeApp/src/commonMain/composeResources/values-cs/" + file),
+  ]);
+  const enStrings = parseNativeStrings(english, "values/" + file);
+  const csStrings = parseNativeStrings(czech, "values-cs/" + file);
+
+  for (const [key, englishValue] of enStrings) {
+    assert.ok(csStrings.has(key), "Czech native resource is missing " + file + ":" + key);
+    assert.deepEqual(
+      formatArguments(csStrings.get(key)),
+      formatArguments(englishValue),
+      "Czech translation changed format arguments for " + file + ":" + key,
+    );
+  }
+  nativeBaseKeyCount += enStrings.size;
+}
+
 const layout = await read("app/layout.tsx");
 assert.match(layout, /<html lang=\{locale\}>/, "Document language must follow the selected locale.");
 assert.match(layout, /LocaleProvider initialLocale=\{locale\}/, "The selected locale must be provided to the app.");
