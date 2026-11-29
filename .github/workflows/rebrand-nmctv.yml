@@ -503,8 +503,6 @@ jobs:
               '        case .library: return libraryCoordinator\n        case .nmctv: return nmctvCoordinator\n        case .settings: return settingsCoordinator',
           )
 
-          # Primary product documentation: the SaaS web app lives separately from KMP.
-          write(
           # Restore the two remotes locally after clone. Git remote config belongs to
           # .git/config, so these scripts let a fresh clone recreate origin/upstream.
           scripts = Path("scripts")
