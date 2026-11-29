@@ -2,6 +2,7 @@
   const translations = {
     en: {
       "skip":"Skip to content",
+      "404.title":"This page <span class=\\"muted-text\\">is missing.</span>","404.copy":"The address may have changed, or the page may no longer exist.","404.cta":"Back to NMCTV <span aria-hidden=\\"true\\">→</span>",
       "nav.home":"Home","nav.links":"Links","nav.docs":"Docs","nav.about":"About","nav.github":"GitHub <span aria-hidden=\"true\">↗</span>",
       "footer.note":"An independent, web-first media project.",
       "hero.eyebrow":"WEB-FIRST MEDIA PLATFORM",
@@ -40,6 +41,7 @@
     },
     cs: {
       "skip":"Přeskočit na obsah",
+      "404.title":"Tato stránka <span class=\\"muted-text\\">chybí.</span>","404.copy":"Adresa se mohla změnit nebo stránka už neexistuje.","404.cta":"Zpět na NMCTV <span aria-hidden=\\"true\\">→</span>",
       "nav.home":"Domů","nav.links":"Odkazy","nav.docs":"Dokumentace","nav.about":"O projektu","nav.github":"GitHub <span aria-hidden=\"true\">↗</span>",
       "footer.note":"Nezávislý mediální projekt s prioritou webu.",
       "hero.eyebrow":"WEBOVÁ MEDIÁLNÍ PLATFORMA",
