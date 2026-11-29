@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
+import { Pool } from "pg";
 
 const port = process.env.SMOKE_PORT || "3100";
 const baseUrl = "http://127.0.0.1:" + port;
+const database = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined,
+});
+
 const server = spawn(
   process.execPath,
   ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", port],
@@ -47,25 +54,43 @@ function sessionCookie(response) {
   return header.split(";")[0];
 }
 
-async function postJson(path, payload, cookie) {
+async function requestJson(path, method, payload, cookie) {
   return fetch(baseUrl + path, {
-    method: "POST",
+    method,
     headers: {
       "content-type": "application/json",
       ...(cookie ? { cookie } : {}),
     },
-    body: JSON.stringify(payload),
+    ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
   });
 }
 
+async function postJson(path, payload, cookie) {
+  return requestJson(path, "POST", payload, cookie);
+}
+
+async function assertCiphertext(sourceId, marker) {
+  const result = await database.query(
+    "SELECT ciphertext FROM media_source_secrets WHERE media_source_id = $1",
+    [sourceId],
+  );
+  assert.equal(result.rows.length, 1, "The provider secret must be stored.");
+  assert.match(result.rows[0].ciphertext, /^v1:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$/);
+  assert.ok(!result.rows[0].ciphertext.includes(marker), "Plaintext provider credentials must not be stored.");
+}
+
 try {
+  assert.ok(process.env.NMCTV_SECRETS_KEY, "The CI media source encryption key must be configured.");
   await waitForServer();
 
   const guestWorkspace = await fetch(baseUrl + "/workspace", { redirect: "manual" });
   assert.ok([307, 308].includes(guestWorkspace.status), "Guests must be redirected away from the workspace.");
   assert.match(guestWorkspace.headers.get("location") || "", /\/login/);
 
-  const email = "ci-" + crypto.randomUUID() + "@example.test";
+  const guestSources = await fetch(baseUrl + "/api/sources");
+  assert.equal(guestSources.status, 401, "Source metadata must require authentication.");
+
+  const email = "ci-" + randomUUID() + "@example.test";
   const password = "NMCTV-CI-Strong-Password-2026!";
   const registration = await postJson("/api/auth/register", {
     displayName: "CI Account",
@@ -87,6 +112,77 @@ try {
   });
   assert.equal(protectedWorkspace.status, 200, "An authenticated session must open the workspace.");
 
+  const emptySources = await fetch(baseUrl + "/api/sources", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(emptySources.status, 200);
+  assert.deepEqual((await emptySources.json()).sources, []);
+
+  const m3uMarker = "m3u-ci-secret-marker";
+  const m3uResponse = await postJson("/api/sources", {
+    providerKey: "m3u",
+    displayName: "CI M3U source",
+    url: "https://playlist.example.test/list.m3u?token=" + m3uMarker,
+  }, firstCookie);
+  assert.equal(m3uResponse.status, 201, "M3U source must be saved.");
+  const m3uBody = await m3uResponse.json();
+  assert.equal(m3uBody.source.providerKey, "m3u");
+  assert.ok(!JSON.stringify(m3uBody).includes(m3uMarker), "M3U credentials must never be returned.");
+  await assertCiphertext(m3uBody.source.id, m3uMarker);
+
+  const paused = await requestJson(
+    "/api/sources/" + m3uBody.source.id,
+    "PATCH",
+    { enabled: false },
+    firstCookie,
+  );
+  assert.equal(paused.status, 200);
+  assert.equal((await paused.json()).source.enabled, false);
+
+  const xtreamMarker = "xtream-ci-password-marker";
+  const xtreamResponse = await postJson("/api/sources", {
+    providerKey: "xtream",
+    displayName: "CI Xtream source",
+    serverUrl: "https://xtream.example.test:8080",
+    username: "ci-private-user",
+    password: xtreamMarker,
+  }, firstCookie);
+  assert.equal(xtreamResponse.status, 201, "Xtream source must be saved.");
+  const xtreamBody = await xtreamResponse.json();
+  assert.equal(xtreamBody.source.providerKey, "xtream");
+  assert.ok(!JSON.stringify(xtreamBody).includes("ci-private-user"));
+  assert.ok(!JSON.stringify(xtreamBody).includes(xtreamMarker));
+  await assertCiphertext(xtreamBody.source.id, xtreamMarker);
+
+  const sourceList = await fetch(baseUrl + "/api/sources", {
+    headers: { cookie: firstCookie },
+  });
+  const listed = await sourceList.json();
+  assert.equal(listed.sources.length, 2);
+  assert.ok(!JSON.stringify(listed).includes(m3uMarker));
+  assert.ok(!JSON.stringify(listed).includes(xtreamMarker));
+
+  const removeM3u = await requestJson(
+    "/api/sources/" + m3uBody.source.id,
+    "DELETE",
+    undefined,
+    firstCookie,
+  );
+  assert.equal(removeM3u.status, 200);
+  const removedSecret = await database.query(
+    "SELECT 1 FROM media_source_secrets WHERE media_source_id = $1",
+    [m3uBody.source.id],
+  );
+  assert.equal(removedSecret.rows.length, 0, "Removing a source must cascade-delete its encrypted secret.");
+
+  const removeXtream = await requestJson(
+    "/api/sources/" + xtreamBody.source.id,
+    "DELETE",
+    undefined,
+    firstCookie,
+  );
+  assert.equal(removeXtream.status, 200);
+
   const duplicate = await postJson("/api/auth/register", { email, password });
   assert.equal(duplicate.status, 409, "Duplicate email registration must be rejected.");
 
@@ -107,7 +203,7 @@ try {
   });
   assert.equal(relogin.status, 200, "The new login session must authenticate.");
 
-  process.stdout.write("NMCTV auth smoke test passed: registration, session, protected workspace, logout and login.\n");
+  process.stdout.write("NMCTV smoke test passed: auth lifecycle, workspace access, M3U/Xtream source CRUD and encrypted secret storage.\n");
 } catch (error) {
   process.stderr.write((error instanceof Error ? error.stack : String(error)) + "\n");
   process.stderr.write(serverLog + "\n");
@@ -118,4 +214,5 @@ try {
     new Promise((resolve) => server.once("exit", resolve)),
     delay(5000),
   ]);
+  await database.end();
 }
