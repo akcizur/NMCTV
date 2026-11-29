@@ -108,3 +108,20 @@ export function validateMediaSourceInput(body: Record<string, unknown>): Validat
 
   throw new Error("Choose a supported source type: M3U or Xtream.");
 }
+
+export type MediaCatalogueType = "movie" | "series";
+
+export type MediaCatalogueItem = {
+  id: string;
+  sourceId: string;
+  sourceName: string;
+  mediaType: MediaCatalogueType;
+  title: string;
+  categoryName: string | null;
+  posterUrl: string | null;
+  overview: string;
+  releaseYear: number | null;
+  rating: number | null;
+  inLibrary: boolean;
+  isAvailable: boolean;
+};

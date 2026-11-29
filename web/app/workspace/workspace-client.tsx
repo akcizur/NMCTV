@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { LanguageSwitcher, localizeMessage, useI18n } from "@/src/lib/i18n";
 import type {
+  MediaCatalogueItem,
+  MediaCatalogueType,
   MediaChannelSummary,
   MediaGuideProgramme,
   MediaProviderKey,
@@ -52,6 +54,20 @@ export default function WorkspaceClient({
   const [sources, setSources] = useState(initialSources);
   const [channels, setChannels] = useState<MediaChannelSummary[]>([]);
   const [guideProgrammes, setGuideProgrammes] = useState<MediaGuideProgramme[]>([]);
+  const [catalogueItems, setCatalogueItems] = useState<MediaCatalogueItem[]>([]);
+  const [catalogueTotal, setCatalogueTotal] = useState(0);
+  const [catalogueType, setCatalogueType] = useState<MediaCatalogueType>("movie");
+  const [catalogueLoading, setCatalogueLoading] = useState(false);
+  const [catalogueLoadingMore, setCatalogueLoadingMore] = useState(false);
+  const [catalogueError, setCatalogueError] = useState("");
+  const [catalogueRefresh, setCatalogueRefresh] = useState(0);
+  const [catalogueSyncSourceId, setCatalogueSyncSourceId] = useState<string | null>(null);
+  const [libraryItems, setLibraryItems] = useState<MediaCatalogueItem[]>([]);
+  const [libraryTotal, setLibraryTotal] = useState(0);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryLoadingMore, setLibraryLoadingMore] = useState(false);
+  const [libraryError, setLibraryError] = useState("");
+  const [libraryBusyId, setLibraryBusyId] = useState<string | null>(null);
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [channelsLoadingMore, setChannelsLoadingMore] = useState(false);
   const [channelTotal, setChannelTotal] = useState(0);
@@ -71,6 +87,8 @@ export default function WorkspaceClient({
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const channelRequestVersion = useRef(0);
+  const catalogueRequestVersion = useRef(0);
+  const libraryRequestVersion = useRef(0);
   const { locale, t } = useI18n();
   const dateLocale = locale === "cs" ? "cs-CZ" : "en-GB";
   const sectionName = t(sectionKeys[section]);
@@ -164,6 +182,102 @@ export default function WorkspaceClient({
     void loadGuide();
     return () => controller.abort();
   }, [section]);
+
+  useEffect(() => {
+    if (section !== "Discover") return;
+
+    const controller = new AbortController();
+    const requestVersion = ++catalogueRequestVersion.current;
+    setCatalogueLoading(true);
+    setCatalogueError("");
+    setCatalogueItems([]);
+    setCatalogueTotal(0);
+
+    async function loadCatalogue() {
+      const parameters = new URLSearchParams({
+        type: catalogueType,
+        limit: "60",
+        offset: "0",
+      });
+      if (query.trim()) parameters.set("q", query.trim());
+
+      try {
+        const response = await fetch("/api/catalogue?" + parameters.toString(), {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const result = await response.json() as {
+          items?: MediaCatalogueItem[];
+          total?: number;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error || t("error.generic"));
+        if (controller.signal.aborted || requestVersion !== catalogueRequestVersion.current) return;
+        setCatalogueItems(result.items ?? []);
+        setCatalogueTotal(result.total ?? (result.items ?? []).length);
+      } catch (error) {
+        if (controller.signal.aborted || requestVersion !== catalogueRequestVersion.current) return;
+        setCatalogueError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+      } finally {
+        if (!controller.signal.aborted && requestVersion === catalogueRequestVersion.current) {
+          setCatalogueLoading(false);
+        }
+      }
+    }
+
+    const debounce = window.setTimeout(() => void loadCatalogue(), query.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(debounce);
+      controller.abort();
+      catalogueRequestVersion.current += 1;
+    };
+  }, [section, catalogueType, query, catalogueRefresh, locale, t]);
+
+  useEffect(() => {
+    if (section !== "My library") return;
+
+    const controller = new AbortController();
+    const requestVersion = ++libraryRequestVersion.current;
+    setLibraryLoading(true);
+    setLibraryError("");
+    setLibraryItems([]);
+    setLibraryTotal(0);
+
+    async function loadLibrary() {
+      const parameters = new URLSearchParams({ limit: "60", offset: "0" });
+      if (query.trim()) parameters.set("q", query.trim());
+
+      try {
+        const response = await fetch("/api/library?" + parameters.toString(), {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const result = await response.json() as {
+          items?: MediaCatalogueItem[];
+          total?: number;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error || t("error.generic"));
+        if (controller.signal.aborted || requestVersion !== libraryRequestVersion.current) return;
+        setLibraryItems(result.items ?? []);
+        setLibraryTotal(result.total ?? (result.items ?? []).length);
+      } catch (error) {
+        if (controller.signal.aborted || requestVersion !== libraryRequestVersion.current) return;
+        setLibraryError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+      } finally {
+        if (!controller.signal.aborted && requestVersion === libraryRequestVersion.current) {
+          setLibraryLoading(false);
+        }
+      }
+    }
+
+    const debounce = window.setTimeout(() => void loadLibrary(), query.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(debounce);
+      controller.abort();
+      libraryRequestVersion.current += 1;
+    };
+  }, [section, query, locale, t]);
   async function signOut() {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
@@ -308,6 +422,147 @@ export default function WorkspaceClient({
       setChannelsLoadingMore(false);
     }
   }
+
+  async function syncCatalogueSource(source: MediaSourceSummary) {
+    setSourceError("");
+    setSourceNotice("");
+    setCatalogueSyncSourceId(source.id);
+    try {
+      const response = await fetch("/api/sources/" + source.id + "/catalogue/sync", {
+        method: "POST",
+      });
+      const result = await response.json() as {
+        imported?: { movies: number; series: number; total: number };
+        error?: string;
+      };
+      if (!response.ok || !result.imported) {
+        setSourceError(localizeMessage(result.error || t("error.generic"), locale));
+        return;
+      }
+
+      setSourceNotice(
+        t("catalogue.imported")
+          .replace("{movies}", String(result.imported.movies))
+          .replace("{series}", String(result.imported.series)),
+      );
+      setCatalogueRefresh((current) => current + 1);
+    } catch {
+      setSourceError(t("error.network"));
+    } finally {
+      setCatalogueSyncSourceId(null);
+    }
+  }
+
+  async function loadMoreCatalogue() {
+    if (catalogueLoading || catalogueLoadingMore || catalogueItems.length >= catalogueTotal) return;
+
+    const requestVersion = catalogueRequestVersion.current;
+    const parameters = new URLSearchParams({
+      type: catalogueType,
+      limit: "60",
+      offset: String(catalogueItems.length),
+    });
+    if (query.trim()) parameters.set("q", query.trim());
+
+    setCatalogueLoadingMore(true);
+    try {
+      const response = await fetch("/api/catalogue?" + parameters.toString(), { cache: "no-store" });
+      const result = await response.json() as {
+        items?: MediaCatalogueItem[];
+        total?: number;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error || t("error.generic"));
+      if (requestVersion !== catalogueRequestVersion.current) return;
+      setCatalogueItems((current) => [...current, ...(result.items ?? [])]);
+      setCatalogueTotal(result.total ?? catalogueTotal);
+    } catch (error) {
+      if (requestVersion === catalogueRequestVersion.current) {
+        setCatalogueError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+      }
+    } finally {
+      setCatalogueLoadingMore(false);
+    }
+  }
+
+  async function loadMoreLibrary() {
+    if (libraryLoading || libraryLoadingMore || libraryItems.length >= libraryTotal) return;
+
+    const requestVersion = libraryRequestVersion.current;
+    const parameters = new URLSearchParams({
+      limit: "60",
+      offset: String(libraryItems.length),
+    });
+    if (query.trim()) parameters.set("q", query.trim());
+
+    setLibraryLoadingMore(true);
+    try {
+      const response = await fetch("/api/library?" + parameters.toString(), { cache: "no-store" });
+      const result = await response.json() as {
+        items?: MediaCatalogueItem[];
+        total?: number;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error || t("error.generic"));
+      if (requestVersion !== libraryRequestVersion.current) return;
+      setLibraryItems((current) => [...current, ...(result.items ?? [])]);
+      setLibraryTotal(result.total ?? libraryTotal);
+    } catch (error) {
+      if (requestVersion === libraryRequestVersion.current) {
+        setLibraryError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+      }
+    } finally {
+      setLibraryLoadingMore(false);
+    }
+  }
+
+  async function addToLibrary(item: MediaCatalogueItem) {
+    setLibraryBusyId(item.id);
+    setCatalogueError("");
+    try {
+      const response = await fetch("/api/library", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mediaItemId: item.id }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || t("error.generic"));
+      setCatalogueItems((current) => current.map((entry) =>
+        entry.id === item.id ? { ...entry, inLibrary: true } : entry,
+      ));
+    } catch (error) {
+      setCatalogueError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+    } finally {
+      setLibraryBusyId(null);
+    }
+  }
+
+  async function removeFromLibrary(item: MediaCatalogueItem, fromLibrary: boolean) {
+    setLibraryBusyId(item.id);
+    setLibraryError("");
+    setCatalogueError("");
+    try {
+      const response = await fetch("/api/library?mediaItemId=" + encodeURIComponent(item.id), {
+        method: "DELETE",
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || t("error.generic"));
+      setCatalogueItems((current) => current.map((entry) =>
+        entry.id === item.id ? { ...entry, inLibrary: false } : entry,
+      ));
+      if (fromLibrary) {
+        setLibraryItems((current) => current.filter((entry) => entry.id !== item.id));
+        setLibraryTotal((current) => Math.max(0, current - 1));
+      }
+    } catch (error) {
+      const message = localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale);
+      if (fromLibrary) setLibraryError(message);
+      else setCatalogueError(message);
+    } finally {
+      setLibraryBusyId(null);
+    }
+  }
+
   async function syncEpgSource(source: MediaSourceSummary) {
     setSourceError("");
     setSourceNotice("");
@@ -428,14 +683,14 @@ export default function WorkspaceClient({
             <h1>{sectionName}</h1>
           </div>
           <div className="workspace-tools">
-            <label className="search-field" aria-label={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterAreas")}>
+            <label className="search-field" aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterAreas")}>
               <span aria-hidden="true">⌕</span>
               <input
-                aria-label={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterAreas")}
+                aria-label={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterAreas")}
                 ref={searchInputRef}
                 aria-keyshortcuts="/"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterSpace")}
+                placeholder={section === "Live TV" ? t("workspace.filterChannels") : section === "Discover" || section === "My library" ? t("catalogue.search") : t("workspace.filterSpace")}
                 value={query}
               />
               <kbd>/</kbd>
@@ -475,7 +730,7 @@ export default function WorkspaceClient({
                 const configured = area.name === "Live TV" && totalImportedChannels > 0;
                 const areaStatus = area.name === "Live TV"
                   ? (configured ? t("workspace.contentImported") : t("workspace.noContent"))
-                  : t("workspace.comingSoon");
+                  : t("workspace.readyToImport");
                 return (
                   <button
                     className="destination-row"
@@ -498,11 +753,138 @@ export default function WorkspaceClient({
             </div>
           </>
         ) : section === "Discover" ? (
-          <section className="empty-workspace">
-            <p className="eyebrow">{t("empty.foundation")}</p>
-            <h2>{t("empty.discoverTitle")}</h2>
-            <p>{t("empty.discoverCopy")}</p>
-            <span className="status-line"><i aria-hidden="true" />{t("empty.pending")}</span>
+          <section className="catalogue-browser">
+            <div className="source-heading">
+              <div>
+                <p className="eyebrow">{t("empty.foundation")}</p>
+                <h2>{catalogueType === "movie" ? t("catalogue.movies") : t("catalogue.series")}</h2>
+              </div>
+              <span className="muted-count">{t("catalogue.shown").replace("{shown}", String(catalogueItems.length)).replace("{total}", String(catalogueTotal))}</span>
+            </div>
+            <div className="media-type-switch" role="group" aria-label={t("workspace.mediaAreas")}>
+              <button
+                className={catalogueType === "movie" ? "source-provider-button source-provider-active" : "source-provider-button"}
+                type="button"
+                aria-pressed={catalogueType === "movie"}
+                onClick={() => setCatalogueType("movie")}
+              >
+                {t("catalogue.movies")}
+              </button>
+              <button
+                className={catalogueType === "series" ? "source-provider-button source-provider-active" : "source-provider-button"}
+                type="button"
+                aria-pressed={catalogueType === "series"}
+                onClick={() => setCatalogueType("series")}
+              >
+                {t("catalogue.series")}
+              </button>
+            </div>
+            <p className="source-description catalogue-hint">{t("catalogue.importHint")}</p>
+            {catalogueError && <p className="auth-message" role="alert">{catalogueError}</p>}
+            {catalogueLoading ? (
+              <p className="source-empty">{t("catalogue.loading")}</p>
+            ) : catalogueItems.length === 0 ? (
+              <div className="catalogue-empty">
+                <p className="eyebrow">{catalogueType === "movie" ? t("catalogue.movieLabel") : t("catalogue.seriesLabel")}</p>
+                <h3>{query.trim() ? t("catalogue.noResults") : t("catalogue.empty")}</h3>
+                <button className="pill-button pill-button-light source-open-button" onClick={() => setSection("Sources")} type="button">
+                  {t("sources.manage")}
+                </button>
+              </div>
+            ) : (
+              <div className="media-list">
+                {catalogueItems.map((item) => (
+                  <article className="media-row" key={item.id}>
+                    <div className="media-poster" aria-hidden="true">
+                      <span>{item.title.slice(0, 1).toLocaleUpperCase(locale === "cs" ? "cs-CZ" : "en-US")}</span>
+                      {item.posterUrl && (
+                        <img src={item.posterUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                      )}
+                    </div>
+                    <div className="media-row-copy">
+                      <div className="media-row-title">
+                        <strong>{item.title}</strong>
+                        <span>{item.mediaType === "movie" ? t("catalogue.movieLabel") : t("catalogue.seriesLabel")}</span>
+                      </div>
+                      <small>{[item.categoryName, item.releaseYear, item.rating === null ? null : "★ " + item.rating, item.sourceName].filter(Boolean).join(" · ")}</small>
+                      {item.overview && <p>{item.overview}</p>}
+                    </div>
+                    <div className="media-row-actions">
+                      {item.inLibrary ? (
+                        <button className="pill-button pill-button-quiet source-action" disabled={libraryBusyId === item.id} onClick={() => void removeFromLibrary(item, false)} type="button">
+                          {t("catalogue.remove")}
+                        </button>
+                      ) : (
+                        <button className="pill-button pill-button-light source-action" disabled={libraryBusyId === item.id} onClick={() => void addToLibrary(item)} type="button">
+                          {t("catalogue.add")}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+            {!catalogueLoading && catalogueItems.length < catalogueTotal && (
+              <div className="channel-load-more">
+                <button className="pill-button pill-button-quiet source-action" disabled={catalogueLoadingMore} onClick={() => void loadMoreCatalogue()} type="button">
+                  {catalogueLoadingMore ? t("catalogue.loading") : t("catalogue.loadMore")}
+                </button>
+              </div>
+            )}
+          </section>
+        ) : section === "My library" ? (
+          <section className="catalogue-browser">
+            <div className="source-heading">
+              <div>
+                <p className="eyebrow">{t("workspace.library")}</p>
+                <h2>{t("workspace.library")}</h2>
+              </div>
+              <span className="muted-count">{t("catalogue.shown").replace("{shown}", String(libraryItems.length)).replace("{total}", String(libraryTotal))}</span>
+            </div>
+            {libraryError && <p className="auth-message" role="alert">{libraryError}</p>}
+            {libraryLoading ? (
+              <p className="source-empty">{t("library.loading")}</p>
+            ) : libraryItems.length === 0 ? (
+              <div className="catalogue-empty">
+                <h3>{t("library.emptyTitle")}</h3>
+                <p>{t("library.emptyCopy")}</p>
+                <button className="pill-button pill-button-light source-open-button" onClick={() => setSection("Discover")} type="button">
+                  {t("workspace.discover")}
+                </button>
+              </div>
+            ) : (
+              <div className="media-list">
+                {libraryItems.map((item) => (
+                  <article className="media-row" key={item.id}>
+                    <div className="media-poster" aria-hidden="true">
+                      <span>{item.title.slice(0, 1).toLocaleUpperCase(locale === "cs" ? "cs-CZ" : "en-US")}</span>
+                      {item.posterUrl && <img src={item.posterUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+                    </div>
+                    <div className="media-row-copy">
+                      <div className="media-row-title">
+                        <strong>{item.title}</strong>
+                        <span>{item.mediaType === "movie" ? t("catalogue.movieLabel") : t("catalogue.seriesLabel")}</span>
+                      </div>
+                      <small>{[item.categoryName, item.releaseYear, item.rating === null ? null : "★ " + item.rating, item.sourceName].filter(Boolean).join(" · ")}</small>
+                      {!item.isAvailable && <small className="source-error-detail">{t("catalogue.unavailable")}</small>}
+                      {item.overview && <p>{item.overview}</p>}
+                    </div>
+                    <div className="media-row-actions">
+                      <button className="pill-button pill-button-quiet source-action" disabled={libraryBusyId === item.id} onClick={() => void removeFromLibrary(item, true)} type="button">
+                        {t("catalogue.remove")}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+            {!libraryLoading && libraryItems.length < libraryTotal && (
+              <div className="channel-load-more">
+                <button className="pill-button pill-button-quiet source-action" disabled={libraryLoadingMore} onClick={() => void loadMoreLibrary()} type="button">
+                  {libraryLoadingMore ? t("library.loading") : t("catalogue.loadMore")}
+                </button>
+              </div>
+            )}
           </section>
         ) : section === "Sources" ? (
           <section className="source-manager">
@@ -658,6 +1040,16 @@ export default function WorkspaceClient({
                     >
                       {syncingEpgSourceId === source.id ? t("sources.syncingEpg") : t("sources.syncEpg")}
                     </button>
+                    {source.providerKey === "xtream" && (
+                      <button
+                        className="pill-button pill-button-quiet source-action"
+                        disabled={!source.enabled || catalogueSyncSourceId === source.id}
+                        onClick={() => void syncCatalogueSource(source)}
+                        type="button"
+                      >
+                        {catalogueSyncSourceId === source.id ? t("catalogue.importing") : t("catalogue.import")}
+                      </button>
+                    )}
                     <button
                       className="pill-button pill-button-quiet source-action"
                       disabled={syncingSourceId === source.id}
@@ -756,16 +1148,8 @@ export default function WorkspaceClient({
         ) : (
           <section className="empty-workspace">
             <p className="eyebrow">{t("empty.foundation")}</p>
-            <h2>
-              {section === "My library"
-                ? t("empty.libraryTitle")
-                : t("empty.settingsTitle")}
-            </h2>
-            <p>
-              {section === "Settings"
-                ? t("empty.settingsCopy")
-                : t("empty.libraryCopy")}
-            </p>
+            <h2>{t("empty.settingsTitle")}</h2>
+            <p>{t("empty.settingsCopy")}</p>
             <span className="status-line"><i aria-hidden="true" />{t("empty.pending")}</span>
           </section>
         )}
