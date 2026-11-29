@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { LanguageSwitcher, localizeMessage, useI18n } from "@/src/lib/i18n";
+import MediaPlayer, { type PlaybackSelection } from "../components/media-player";
 import type {
   MediaCatalogueItem,
   MediaCatalogueType,
@@ -70,6 +71,7 @@ export default function WorkspaceClient({
   const [libraryError, setLibraryError] = useState("");
   const [libraryBusyId, setLibraryBusyId] = useState<string | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<MediaCatalogueItem | null>(null);
+  const [playbackTarget, setPlaybackTarget] = useState<PlaybackSelection | null>(null);
   const [seriesSeasons, setSeriesSeasons] = useState<MediaSeriesSeasonSummary[]>([]);
   const [seriesEpisodeTotal, setSeriesEpisodeTotal] = useState(0);
   const [seriesLoading, setSeriesLoading] = useState(false);
@@ -917,7 +919,17 @@ export default function WorkspaceClient({
                             </small>
                             {episode.overview && <p>{episode.overview}</p>}
                           </div>
-                          {!episode.isAvailable && <span className="destination-state">{t("catalogue.unavailable")}</span>}
+                          {episode.isAvailable ? (
+                            <button
+                              className="pill-button pill-button-light source-action"
+                              type="button"
+                              onClick={() => setPlaybackTarget({ kind: "media", id: episode.id, title: episode.title })}
+                            >
+                              {t("player.play")}
+                            </button>
+                          ) : (
+                            <span className="destination-state">{t("catalogue.unavailable")}</span>
+                          )}
                         </article>
                       ))}
                     </div>
@@ -954,6 +966,15 @@ export default function WorkspaceClient({
                       {item.overview && <p>{item.overview}</p>}
                     </div>
                     <div className="media-row-actions">
+                      {item.mediaType === "movie" && item.isAvailable && (
+                        <button
+                          className="pill-button pill-button-light source-action"
+                          onClick={() => setPlaybackTarget({ kind: "media", id: item.id, title: item.title })}
+                          type="button"
+                        >
+                          {t("player.play")}
+                        </button>
+                      )}
                       {item.mediaType === "series" && (
                         <button
                           className="pill-button pill-button-quiet source-action"
@@ -1023,6 +1044,20 @@ export default function WorkspaceClient({
                       {item.overview && <p>{item.overview}</p>}
                     </div>
                     <div className="media-row-actions">
+                      {item.mediaType === "movie" && item.isAvailable && (
+                        <button
+                          className="pill-button pill-button-light source-action"
+                          onClick={() => setPlaybackTarget({ kind: "media", id: item.id, title: item.title })}
+                          type="button"
+                        >
+                          {t("player.play")}
+                        </button>
+                      )}
+                      {item.mediaType === "series" && item.isAvailable && (
+                        <button className="pill-button pill-button-quiet source-action" onClick={() => openSeries(item)} type="button">
+                          {t("series.episodes")}
+                        </button>
+                      )}
                       <button className="pill-button pill-button-quiet source-action" disabled={libraryBusyId === item.id} onClick={() => void removeFromLibrary(item, true)} type="button">
                         {t("catalogue.remove")}
                       </button>
@@ -1280,6 +1315,13 @@ export default function WorkspaceClient({
                       )}
                     </div>
                     <span className="channel-state">{guide?.current ? t("live.onAir") : t("live.importedState")}</span>
+                    <button
+                      className="pill-button pill-button-quiet source-action channel-play"
+                      type="button"
+                      onClick={() => setPlaybackTarget({ kind: "channel", id: channel.id, title: channel.title })}
+                    >
+                      {t("player.play")}
+                    </button>
                   </div>
                   );
                 })}
@@ -1312,6 +1354,13 @@ export default function WorkspaceClient({
           <span>{t("footer.sources").replace("{count}", String(enabledSources))} · {t("footer.channels").replace("{count}", String(totalImportedChannels))}</span>
         </footer>
       </section>
+      {playbackTarget && (
+        <MediaPlayer
+          key={playbackTarget.kind + ":" + playbackTarget.id}
+          resource={playbackTarget}
+          onClose={() => setPlaybackTarget(null)}
+        />
+      )}
     </main>
   );
 }
