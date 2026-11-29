@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const site = resolve(root, "site");
-const pages = ["index.html", "links.html", "docs.html", "about.html"];
+const pages = ["index.html", "links.html", "docs.html", "about.html", "404.html"];\nconst sitemapPages = ["", "links.html", "docs.html", "about.html"];
 const read = (path) => readFile(resolve(site, path), "utf8");
 
 const script = await read("assets/site.js");
@@ -60,7 +60,7 @@ const nodeCheck = spawnSync(process.execPath, ["--check", resolve(site, "assets/
 assert.equal(nodeCheck.status, 0, "The language switch script must be valid JavaScript: " + nodeCheck.stderr);
 
 const sitemap = await read("sitemap.xml");
-for (const page of ["", ...pages.slice(1).map((page) => page)]) {
+for (const page of sitemapPages) {
   const url = "https://akcizur.github.io/NMCTV/" + page;
   assert.ok(sitemap.includes(url), "The sitemap must include " + url);
 }
