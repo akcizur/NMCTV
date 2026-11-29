@@ -43,10 +43,11 @@ jobs:
         with:
           submodules: false
           lfs: false
-      - name: Remove stale upstream gitlink
+      - name: Remove stale upstream gitlinks
         run: |
           git update-index --force-remove libass-android || true
-          rm -rf libass-android
+          git update-index --force-remove vendor/quickjs-kt || true
+          rm -rf libass-android vendor/quickjs-kt
 
       - name: Set up Java
         uses: actions/setup-java@v4
