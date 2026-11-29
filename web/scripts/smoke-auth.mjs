@@ -92,6 +92,8 @@ try {
   assert.equal(guestSources.status, 401, "Source metadata must require authentication.");
   const guestChannels = await fetch(baseUrl + "/api/channels");
   assert.equal(guestChannels.status, 401, "Channel metadata must require authentication.");
+  const guestGuide = await fetch(baseUrl + "/api/guide");
+  assert.equal(guestGuide.status, 401, "The programme guide must require authentication.");
 
   const email = "ci-" + randomUUID() + "@example.test";
   const password = "NMCTV-CI-Strong-Password-2026!";
@@ -132,6 +134,33 @@ try {
   assert.equal(m3uBody.source.providerKey, "m3u");
   assert.ok(!JSON.stringify(m3uBody).includes(m3uMarker), "M3U credentials must never be returned.");
   await assertCiphertext(m3uBody.source.id, m3uMarker);
+
+  const emptyGuide = await fetch(baseUrl + "/api/guide", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(emptyGuide.status, 200);
+  assert.deepEqual((await emptyGuide.json()).programmes, []);
+
+  const m3uProgrammeStart = new Date(Date.now() - 15 * 60 * 1000);
+  const m3uProgrammeEnd = new Date(Date.now() + 45 * 60 * 1000);
+  await database.query(
+    "INSERT INTO media_source_channels (source_id, external_id, title, group_title, tvg_id, stream_url_ciphertext) " +
+    "VALUES ($1, $2, $3, $4, $5, $6)",
+    [m3uBody.source.id, "ci-news-external", "CI News", "News", "ci.news", "test-ciphertext"],
+  );
+  await database.query(
+    "INSERT INTO media_source_programmes (source_id, epg_channel_id, title, description, category, starts_at, ends_at) " +
+    "VALUES ($1, $2, $3, $4, $5, $6, $7)",
+    [m3uBody.source.id, "ci.news", "CI Live Bulletin", "Smoke test programme", "News", m3uProgrammeStart, m3uProgrammeEnd],
+  );
+  const guideResponse = await fetch(baseUrl + "/api/guide", {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(guideResponse.status, 200);
+  const guideBody = await guideResponse.json();
+  assert.equal(guideBody.programmes.length, 1);
+  assert.equal(guideBody.programmes[0].channelTitle, "CI News");
+  assert.equal(guideBody.programmes[0].title, "CI Live Bulletin");
 
   const blockedSourceResponse = await postJson("/api/sources", {
     providerKey: "m3u",
