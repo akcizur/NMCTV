@@ -415,10 +415,18 @@ try {
 
   const guestMovieStream = await fetch(baseUrl + moviePlaybackBody.playbackUrl);
   assert.equal(guestMovieStream.status, 401, "Opaque playback tokens must still require the matching authenticated user.");
-  const tamperedMovieStream = await fetch(baseUrl + moviePlaybackBody.playbackUrl + "x", {
+  const tamperedPlaybackUrl = new URL(moviePlaybackBody.playbackUrl, baseUrl);
+  const originalToken = tamperedPlaybackUrl.searchParams.get("token") || "";
+  assert.ok(originalToken.length > 12);
+  const replacementChar = originalToken[4] === "A" ? "B" : "A";
+  tamperedPlaybackUrl.searchParams.set(
+    "token",
+    originalToken.slice(0, 4) + replacementChar + originalToken.slice(5),
+  );
+  const tamperedMovieStream = await fetch(tamperedPlaybackUrl, {
     headers: { cookie: firstCookie },
   });
-  assert.equal(tamperedMovieStream.status, 401, "Tampered playback tokens must be rejected.");
+  assert.equal(tamperedMovieStream.status, 401, "Tampering with the encrypted IV must invalidate the playback token.");
 
   const movieStreamProbe = await fetch(baseUrl + moviePlaybackBody.playbackUrl, {
     headers: { cookie: firstCookie },
