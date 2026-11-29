@@ -32,7 +32,7 @@ jobs:
 
       - name: Configure remotes and working branch
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git remote add upstream https://github.com/NuvioMedia/NuvioDesktop.git
           git remote set-url origin https://github.com/akcizur/NMCTV.git
@@ -654,7 +654,7 @@ jobs:
 
       - name: Commit and push NMCTV development branch
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           AUTH_HEADER="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
           git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH_HEADER"
