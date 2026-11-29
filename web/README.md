@@ -32,30 +32,39 @@ Database migrations are versioned in `database/migrations` and are applied
 automatically before the Docker web process starts. For local development, run
 `npm run db:migrate` after setting `DATABASE_URL` in your shell.
 
-## Media sources
+## Media sources and channel sync
 
-The workspace can save M3U and Xtream provider details. Sensitive connection
-values are encrypted with AES-256-GCM using `NMCTV_SECRETS_KEY`; the key must
-be a base64-encoded 32-byte value and must be kept outside Git and PostgreSQL.
-Losing the key makes stored provider credentials unrecoverable. Use a unique
-key per deployment and include it in your secure backup and rotation plan.
+The workspace supports M3U playlists and Xtream live channel lists. A source
+can be saved, enabled/paused, synchronised and removed. Sync imports up to
+5,000 channel records per source. Imported stream addresses remain encrypted
+with AES-256-GCM; API responses expose channel metadata only.
 
-Saving a source does not yet test the provider or import channel/catalogue
-data. Any future server-side provider adapter must validate DNS resolution and
-all destination IPs at connection time to prevent requests to private/internal
-networks and DNS-rebinding targets.
+Provider requests use direct HTTP(S) connections pinned to DNS-resolved public
+IP addresses. Private, loopback, link-local, reserved and documentation
+addresses are rejected. Redirects are revalidated and limited, provider ports
+are allow-listed, requests time out and response sizes are capped. This is
+intended to reduce SSRF and DNS-rebinding risk; it is not a substitute for
+network-level egress controls in a public production deployment.
+
+`NMCTV_SECRETS_KEY` must be a base64-encoded 32-byte value and must be kept
+outside Git and PostgreSQL. Losing the key makes stored provider credentials
+and stream URLs unrecoverable. Use a unique key per deployment and include it
+in your secure backup and rotation plan.
 
 ## Included foundation
 
-- Responsive marketing entry, account registration and protected workspace
+- Responsive marketing entry, registration, login and protected workspace
 - Hashed password storage, HTTP-only database-backed sessions and auth throttling
 - M3U and Xtream source management with encrypted credentials
-- Workspace-scoped source API, enable/pause and delete operations
+- Safe provider fetch, M3U/Xtream parsers and workspace-scoped channel sync
+- Imported channel browser; stream URLs are never returned by the API
 - PostgreSQL schema, checksum-tracked migrations and Docker Compose
-- TypeScript check, PostgreSQL migration check, production build and auth smoke tests
+- TypeScript check, parser/address tests, PostgreSQL migration check,
+  production build and authentication/source smoke tests
 
-Email verification, password recovery, MFA, OAuth, provider connection tests,
-channel/catalogue synchronisation, playback and billing are not yet implemented.
-Do not expose the current account system as a production-ready public signup
-service until email verification, recovery, monitoring and deployment-specific
-abuse protection are added. Provider secrets must never be committed to Git.
+Email verification, password recovery, MFA, OAuth, EPG, VOD/catalogue import,
+video playback, billing and a public production deployment are not yet
+implemented. Do not expose the current account system as a production-ready
+public signup service until email verification, recovery, monitoring and
+deployment-specific abuse protection are added. Provider secrets must never
+be committed to Git.

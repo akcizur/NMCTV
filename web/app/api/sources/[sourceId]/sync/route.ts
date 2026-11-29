@@ -99,9 +99,9 @@ async function importChannels(sourceId: string, actorUserId: string, channels: P
     );
     await client.query(
       "INSERT INTO audit_events (workspace_id, actor_user_id, event_key, subject_type, subject_id, metadata) " +
-      "SELECT workspace_id, created_by, 'media_source.synced', 'media_source', id, $2::jsonb " +
-      "FROM media_sources WHERE id = $1",
-      [sourceId, JSON.stringify({ channelCount: channels.length })],
+      "VALUES ((SELECT workspace_id FROM media_sources WHERE id = $1), $2, " +
+      "'media_source.synced', 'media_source', $1, $3::jsonb)",
+      [sourceId, actorUserId, JSON.stringify({ channelCount: channels.length })],
     );
     await client.query("COMMIT");
     return updated.rows[0];

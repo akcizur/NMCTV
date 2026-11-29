@@ -59,6 +59,10 @@ jobs:
         working-directory: web
         run: npm run db:migrate
 
+      - name: Test playlist parsers and provider address policy
+        working-directory: web
+        run: npm run test:media
+
       - name: Type-check
         working-directory: web
         run: npm run typecheck

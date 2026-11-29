@@ -27,8 +27,9 @@ For frontend-only development:
     npm run dev
 
 More details are in web/README.md. NMCTV includes email/password registration,
-secure session cookies, a protected workspace, and encrypted M3U/Xtream source
-management. Email verification and account recovery remain future work.
+secure session cookies, encrypted M3U/Xtream source management and channel-list
+synchronisation with a private Live TV channel browser. EPG and playback remain
+future work.
 
 ## Repository layout
 
