@@ -17,7 +17,8 @@ const ALLOWED_PORTS = new Set([
   2052, 2053, 2082, 2083, 2086, 2087, 2095, 2096,
 ]);
 const MAX_REDIRECTS = 3;
-const REQUEST_TIMEOUT_MS = 20_000;
+const REQUEST_TIMEOUT_MS = 15_000;
+const REQUEST_TOTAL_TIMEOUT_MS = 12_000;
 
 function ipv4ToNumber(address: string): number | null {
   const parts = address.split(".");
@@ -240,10 +241,17 @@ function requestPinned(
       },
     );
 
+    const totalTimeout = setTimeout(() => {
+      request.destroy(new ProviderFetchError("The provider request exceeded the total time limit."));
+    }, REQUEST_TOTAL_TIMEOUT_MS);
+    request.on("close", () => clearTimeout(totalTimeout));
     request.setTimeout(REQUEST_TIMEOUT_MS, () => {
       request.destroy(new ProviderFetchError("The provider request timed out."));
     });
-    request.on("error", reject);
+    request.on("error", (error) => {
+      clearTimeout(totalTimeout);
+      reject(error);
+    });
     request.end();
   });
 }

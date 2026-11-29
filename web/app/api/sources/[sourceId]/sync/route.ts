@@ -140,6 +140,21 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Enable this source before synchronising it." }, { status: 409 });
   }
 
+  const started = await getDatabasePool().query<{ id: string }>(
+    "UPDATE media_sources SET last_sync_started_at = now(), last_sync_status = 'pending', " +
+    "last_sync_error = NULL, updated_at = now() " +
+    "WHERE id = $1 AND enabled = true " +
+    "AND (last_sync_started_at IS NULL OR last_sync_started_at < now() - interval '60 seconds') " +
+    "RETURNING id",
+    [source.id],
+  );
+  if (!started.rows[0]) {
+    return NextResponse.json(
+      { error: "This source was synchronised recently. Wait 60 seconds before trying again." },
+      { status: 429 },
+    );
+  }
+
   try {
     let secrets: { url: string } | { serverUrl: string; username: string; password: string };
     try {

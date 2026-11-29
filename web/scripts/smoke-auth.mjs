@@ -148,6 +148,13 @@ try {
   assert.equal(blockedSync.status, 422, "A private IP source must be rejected before connecting.");
   assert.match((await blockedSync.json()).error, /non-public|publicly routable/i);
 
+  const throttledSync = await postJson(
+    "/api/sources/" + blockedSource.source.id + "/sync",
+    {},
+    firstCookie,
+  );
+  assert.equal(throttledSync.status, 429, "Repeated sync attempts must be throttled.");
+
   const blockedStatus = await database.query(
     "SELECT last_sync_status FROM media_sources WHERE id = $1",
     [blockedSource.source.id],
