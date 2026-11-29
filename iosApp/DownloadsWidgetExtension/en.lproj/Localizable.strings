@@ -1,0 +1,4 @@
+"download_status_downloading" = "Downloading";
+"download_status_paused" = "Paused";
+"download_status_failed" = "Failed";
+"download_status_active" = "Active";
