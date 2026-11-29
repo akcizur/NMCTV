@@ -9,7 +9,7 @@ import {
 import { fetchProviderText, ProviderFetchError } from "@/src/lib/provider-fetch";
 import {
   buildXtreamApiUrl,
-  parseM3UPlaylist,
+  parseM3UPlaylistDocument,
   parseXtreamLiveStreams,
   type ParsedChannel,
 } from "@/src/lib/playlist";
@@ -75,15 +75,16 @@ async function importChannels(sourceId: string, actorUserId: string, channels: P
           channel.externalId,
           channel.title,
           channel.groupTitle,
+          channel.tvgId,
           encryptMediaSourceValue({ url: channel.streamUrl }),
         );
-        const start = values.length - 4;
-        return "(" + [1, 2, 3, 4, 5].map((step) => "$" + (start + step)).join(", ") + ")";
+        const start = values.length - 5;
+        return "(" + [1, 2, 3, 4, 5, 6].map((step) => "$" + (start + step)).join(", ") + ")";
       });
 
       await client.query(
         "INSERT INTO media_source_channels " +
-        "(source_id, external_id, title, group_title, stream_url_ciphertext) VALUES " +
+        "(source_id, external_id, title, group_title, tvg_id, stream_url_ciphertext) VALUES " +
         tuples.join(", "),
         values,
       );
@@ -168,7 +169,7 @@ export async function POST(request: Request, context: RouteContext) {
     if (source.provider_key === "m3u") {
       const playlistSecrets = secrets as { url: string };
       const response = await fetchProviderText(playlistSecrets.url, { maxBytes: 16 * 1024 * 1024 });
-      channels = parseM3UPlaylist(response.text);
+      channels = parseM3UPlaylistDocument(response.text).channels;
     } else {
       const xtreamSecrets = secrets as { serverUrl: string; username: string; password: string };
       const apiUrl = buildXtreamApiUrl(
