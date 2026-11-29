@@ -5,6 +5,7 @@ export type ParsedChannel = {
   externalId: string;
   title: string;
   groupTitle: string;
+  tvgId: string | null;
   streamUrl: string;
 };
 
@@ -61,20 +62,47 @@ function parseExtinf(line: string) {
   return {
     title: cleanText(titlePart || attributes["tvg-name"], "Untitled channel", 300),
     groupTitle: cleanText(attributes["group-title"], "Uncategorised", 160),
+    tvgId: cleanText(attributes["tvg-id"], "", 200) || null,
     identity: cleanText(attributes["tvg-id"] || attributes["tvg-name"] || titlePart, "channel", 300),
   };
 }
 
-export function parseM3UPlaylist(text: string): ParsedChannel[] {
+export type ParsedM3UPlaylist = {
+  channels: ParsedChannel[];
+  epgUrl: string | null;
+};
+
+function parseM3UEpgUrl(header: string): string | null {
+  const matcher = /(?:^|\s)(?:url-tvg|x-tvg-url|tvg-url)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/i;
+  const match = header.match(matcher);
+  const candidate = (match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim();
+  if (!candidate || candidate.length > 2_048) return null;
+  try {
+    const url = new URL(candidate);
+    if (!["http:", "https:"].includes(url.protocol) || !url.hostname || url.username || url.password) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function parseM3UPlaylistDocument(text: string): ParsedM3UPlaylist {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const channels: ParsedChannel[] = [];
   const identities = new Map<string, number>();
   let pending: ReturnType<typeof parseExtinf> | null = null;
+  let epgUrl: string | null = null;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
 
+    if (line.startsWith("#EXTM3U")) {
+      epgUrl ??= parseM3UEpgUrl(line);
+      continue;
+    }
     if (line.startsWith("#EXTINF:")) {
       pending = parseExtinf(line);
       continue;
@@ -91,6 +119,7 @@ export function parseM3UPlaylist(text: string): ParsedChannel[] {
         externalId,
         title: pending.title,
         groupTitle: pending.groupTitle,
+        tvgId: pending.tvgId,
         streamUrl: url,
       });
       if (channels.length > MAX_IMPORTED_CHANNELS) {
@@ -104,7 +133,11 @@ export function parseM3UPlaylist(text: string): ParsedChannel[] {
     throw new Error("No supported HTTP or HTTPS channels were found in this playlist.");
   }
 
-  return channels;
+  return { channels, epgUrl };
+}
+
+export function parseM3UPlaylist(text: string): ParsedChannel[] {
+  return parseM3UPlaylistDocument(text).channels;
 }
 
 export function buildXtreamApiUrl(
@@ -120,6 +153,20 @@ export function buildXtreamApiUrl(
   base.searchParams.set("username", username);
   base.searchParams.set("password", password);
   base.searchParams.set("action", action);
+  return base.toString();
+}
+
+export function buildXtreamXmltvUrl(
+  serverUrl: string,
+  username: string,
+  password: string,
+): string {
+  const base = new URL(serverUrl);
+  const path = base.pathname.replace(/\/+$/, "");
+  base.pathname = path + "/xmltv.php";
+  base.search = "";
+  base.searchParams.set("username", username);
+  base.searchParams.set("password", password);
   return base.toString();
 }
 
@@ -178,6 +225,7 @@ export function parseXtreamLiveStreams(
         "Live TV",
         160,
       ),
+      tvgId: cleanText(row.epg_channel_id, "", 200) || null,
       streamUrl: stream.toString(),
     });
   }

@@ -9,7 +9,7 @@ import {
 import { fetchProviderText, ProviderFetchError } from "@/src/lib/provider-fetch";
 import {
   buildXtreamApiUrl,
-  parseM3UPlaylist,
+  parseM3UPlaylistDocument,
   parseXtreamLiveStreams,
   type ParsedChannel,
 } from "@/src/lib/playlist";
@@ -64,6 +64,7 @@ async function importChannels(sourceId: string, actorUserId: string, channels: P
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [sourceId]);
     await client.query("DELETE FROM media_source_channels WHERE source_id = $1", [sourceId]);
+    await client.query("DELETE FROM media_source_programmes WHERE source_id = $1", [sourceId]);
 
     const batchSize = 100;
     for (let offset = 0; offset < channels.length; offset += batchSize) {
@@ -75,15 +76,16 @@ async function importChannels(sourceId: string, actorUserId: string, channels: P
           channel.externalId,
           channel.title,
           channel.groupTitle,
+          channel.tvgId,
           encryptMediaSourceValue({ url: channel.streamUrl }),
         );
-        const start = values.length - 4;
-        return "(" + [1, 2, 3, 4, 5].map((step) => "$" + (start + step)).join(", ") + ")";
+        const start = values.length - 6;
+        return "(" + [1, 2, 3, 4, 5, 6].map((step) => "$" + (start + step)).join(", ") + ")";
       });
 
       await client.query(
         "INSERT INTO media_source_channels " +
-        "(source_id, external_id, title, group_title, stream_url_ciphertext) VALUES " +
+        "(source_id, external_id, title, group_title, tvg_id, stream_url_ciphertext) VALUES " +
         tuples.join(", "),
         values,
       );
@@ -91,7 +93,8 @@ async function importChannels(sourceId: string, actorUserId: string, channels: P
 
     const updated = await client.query<SourceStatusRow>(
       "UPDATE media_sources SET last_sync_status = 'success', last_synced_at = now(), " +
-      "last_sync_error = NULL, channel_count = $2, updated_at = now() " +
+      "last_sync_error = NULL, channel_count = $2, epg_last_sync_status = 'pending', " +
+      "epg_last_synced_at = NULL, epg_last_sync_error = NULL, programme_count = 0, updated_at = now() " +
       "WHERE id = $1 " +
       "RETURNING id, provider_key, display_name, enabled, created_at, last_sync_status, " +
       "last_synced_at, last_sync_error, channel_count",
@@ -168,7 +171,7 @@ export async function POST(request: Request, context: RouteContext) {
     if (source.provider_key === "m3u") {
       const playlistSecrets = secrets as { url: string };
       const response = await fetchProviderText(playlistSecrets.url, { maxBytes: 16 * 1024 * 1024 });
-      channels = parseM3UPlaylist(response.text);
+      channels = parseM3UPlaylistDocument(response.text).channels;
     } else {
       const xtreamSecrets = secrets as { serverUrl: string; username: string; password: string };
       const apiUrl = buildXtreamApiUrl(

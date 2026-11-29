@@ -57,14 +57,16 @@ in your secure backup and rotation plan.
 - Hashed password storage, HTTP-only database-backed sessions and auth throttling
 - M3U and Xtream source management with encrypted credentials
 - Safe provider fetch, M3U/Xtream parsers and workspace-scoped channel sync
-- Imported channel browser; stream URLs are never returned by the API
+- Imported channel browser with XMLTV programme guide (M3U url-tvg and Xtream xmltv.php)
+- Encrypted stream URLs; guide and channel APIs never return provider stream addresses
 - PostgreSQL schema, checksum-tracked migrations and Docker Compose
 - TypeScript check, parser/address tests, PostgreSQL migration check,
   production build and authentication/source smoke tests
 
-Email verification, password recovery, MFA, OAuth, EPG, VOD/catalogue import,
+Email verification, password recovery, MFA, OAuth, VOD/catalogue import,
 video playback, billing and a public production deployment are not yet
-implemented. Do not expose the current account system as a production-ready
+implemented. XMLTV import currently supports plain XML responses (not gzipped
+feeds); EPG programmes are matched using provider tvg-id/epg_channel_id values. Do not expose the current account system as a production-ready
 public signup service until email verification, recovery, monitoring and
 deployment-specific abuse protection are added. Provider secrets must never
 be committed to Git.

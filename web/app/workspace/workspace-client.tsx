@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import type {
   MediaChannelSummary,
+  MediaGuideProgramme,
   MediaProviderKey,
   MediaSourceSummary,
 } from "@/src/lib/media-sources";
@@ -40,7 +41,9 @@ export default function WorkspaceClient({
   const [query, setQuery] = useState("");
   const [sources, setSources] = useState(initialSources);
   const [channels, setChannels] = useState<MediaChannelSummary[]>([]);
+  const [guideProgrammes, setGuideProgrammes] = useState<MediaGuideProgramme[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
+  const [guideLoading, setGuideLoading] = useState(false);
   const [channelError, setChannelError] = useState("");
   const [providerKey, setProviderKey] = useState<MediaProviderKey>("m3u");
   const [displayName, setDisplayName] = useState("");
@@ -52,6 +55,7 @@ export default function WorkspaceClient({
   const [sourceNotice, setSourceNotice] = useState("");
   const [sourceBusy, setSourceBusy] = useState(false);
   const [syncingSourceId, setSyncingSourceId] = useState<string | null>(null);
+  const [syncingEpgSourceId, setSyncingEpgSourceId] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -60,20 +64,37 @@ export default function WorkspaceClient({
     const controller = new AbortController();
     async function loadChannels() {
       setChannelsLoading(true);
+      setGuideLoading(true);
       setChannelError("");
       try {
-        const response = await fetch("/api/channels?limit=500", {
-          signal: controller.signal,
-          cache: "no-store",
-        });
-        const result = await response.json() as { channels?: MediaChannelSummary[]; error?: string };
-        if (!response.ok) throw new Error(result.error || "Channels could not be loaded.");
-        setChannels(result.channels ?? []);
+        const [channelResponse, guideResponse] = await Promise.all([
+          fetch("/api/channels?limit=500", {
+            signal: controller.signal,
+            cache: "no-store",
+          }),
+          fetch("/api/guide", {
+            signal: controller.signal,
+            cache: "no-store",
+          }),
+        ]);
+        const channelResult = await channelResponse.json() as { channels?: MediaChannelSummary[]; error?: string };
+        if (!channelResponse.ok) throw new Error(channelResult.error || "Channels could not be loaded.");
+        setChannels(channelResult.channels ?? []);
+
+        if (guideResponse.ok) {
+          const guideResult = await guideResponse.json() as { programmes?: MediaGuideProgramme[] };
+          setGuideProgrammes(guideResult.programmes ?? []);
+        } else {
+          setGuideProgrammes([]);
+        }
       } catch (error) {
         if (controller.signal.aborted) return;
         setChannelError(error instanceof Error ? error.message : "Channels could not be loaded.");
       } finally {
-        if (!controller.signal.aborted) setChannelsLoading(false);
+        if (!controller.signal.aborted) {
+          setChannelsLoading(false);
+          setGuideLoading(false);
+        }
       }
     }
 
@@ -175,7 +196,8 @@ export default function WorkspaceClient({
       setSources((current) => current.map((item) =>
         item.id === source.id ? result.source! : item,
       ));
-      setSourceNotice((result.imported ?? 0) + " channels imported from " + source.displayName + ".");
+      setSourceNotice((result.imported ?? 0) + " channels imported from " + source.displayName + ". Synchronise EPG again to refresh programme data.");
+      setGuideProgrammes((current) => current.filter((programme) => programme.sourceId !== source.id));
       if (section === "Live TV") {
         const channelResponse = await fetch("/api/channels?limit=500", { cache: "no-store" });
         const channelResult = await channelResponse.json() as { channels?: MediaChannelSummary[] };
@@ -185,6 +207,34 @@ export default function WorkspaceClient({
       setSourceError("The provider could not be reached. Check the URL and provider credentials.");
     } finally {
       setSyncingSourceId(null);
+    }
+  }
+
+  async function syncEpgSource(source: MediaSourceSummary) {
+    setSourceError("");
+    setSourceNotice("");
+    setSyncingEpgSourceId(source.id);
+    try {
+      const response = await fetch("/api/sources/" + source.id + "/epg/sync", {
+        method: "POST",
+      });
+      const result = await response.json() as { imported?: number; error?: string };
+      if (!response.ok) {
+        setSourceError(result.error || "The EPG could not be synchronised.");
+        return;
+      }
+      setSourceNotice((result.imported ?? 0) + " programme records imported from " + source.displayName + ".");
+      if (section === "Live TV") {
+        const guideResponse = await fetch("/api/guide", { cache: "no-store" });
+        if (guideResponse.ok) {
+          const guideResult = await guideResponse.json() as { programmes?: MediaGuideProgramme[] };
+          setGuideProgrammes(guideResult.programmes ?? []);
+        }
+      }
+    } catch {
+      setSourceError("The provider EPG could not be reached. Check the source configuration.");
+    } finally {
+      setSyncingEpgSourceId(null);
     }
   }
 
@@ -222,6 +272,23 @@ export default function WorkspaceClient({
       `${channel.title} ${channel.groupTitle} ${channel.sourceName}`.toLocaleLowerCase().includes(normalized),
     );
   }, [channels, query]);
+
+  const guideByChannel = useMemo(() => {
+    const now = Date.now();
+    const result = new Map<string, { current: MediaGuideProgramme | null; next: MediaGuideProgramme | null }>();
+    for (const programme of guideProgrammes) {
+      const value = result.get(programme.channelId) ?? { current: null, next: null };
+      const start = Date.parse(programme.startsAt);
+      const end = Date.parse(programme.endsAt);
+      if (start <= now && end > now) {
+        if (!value.current || start > Date.parse(value.current.startsAt)) value.current = programme;
+      } else if (start > now) {
+        if (!value.next || start < Date.parse(value.next.startsAt)) value.next = programme;
+      }
+      result.set(programme.channelId, value);
+    }
+    return result;
+  }, [guideProgrammes]);
 
   const enabledSources = sources.filter((source) => source.enabled).length;
   const totalImportedChannels = sources.reduce(
@@ -484,6 +551,14 @@ export default function WorkspaceClient({
                     </button>
                     <button
                       className="pill-button pill-button-quiet source-action"
+                      disabled={!source.enabled || syncingEpgSourceId === source.id}
+                      onClick={() => void syncEpgSource(source)}
+                      type="button"
+                    >
+                      {syncingEpgSourceId === source.id ? "EPG…" : "Sync EPG"}
+                    </button>
+                    <button
+                      className="pill-button pill-button-quiet source-action"
                       disabled={syncingSourceId === source.id}
                       onClick={() => void toggleSource(source)}
                       type="button"
@@ -540,16 +615,28 @@ export default function WorkspaceClient({
               </div>
             ) : (
               <div className="channel-list">
-                {filteredChannels.map((channel, index) => (
+                {filteredChannels.map((channel, index) => {
+                  const guide = guideByChannel.get(channel.id);
+                  return (
                   <div className="channel-row" key={channel.id}>
                     <span className="channel-number">{String(index + 1).padStart(3, "0")}</span>
                     <div className="channel-row-copy">
                       <strong>{channel.title}</strong>
                       <small>{channel.groupTitle} · {channel.sourceName}</small>
+                      {guide?.current && (
+                        <small>NOW · {guide.current.title}</small>
+                      )}
+                      {!guide?.current && guide?.next && (
+                        <small>NEXT · {new Date(guide.next.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {guide.next.title}</small>
+                      )}
+                      {!guide?.current && !guide?.next && !guideLoading && (
+                        <small>Programme data not available</small>
+                      )}
                     </div>
-                    <span className="channel-state">Imported</span>
+                    <span className="channel-state">{guide?.current ? "On air" : "Imported"}</span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
