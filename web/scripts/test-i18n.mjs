@@ -220,5 +220,5 @@ assert.match(dictionarySource, /aria-pressed=\{locale === "en"\}/, "The active l
 process.stdout.write(
   "NMCTV locale tests passed: " + enKeys.length + " matching English/Czech keys, " +
   referenced.size + " UI references, " + nativeBaseKeyCount +
-  " common Compose resources plus Android and iOS EN/CZ resources.\\n",
+  " common Compose resources plus Android and iOS EN/CZ resources.\n",
 );
