@@ -59,8 +59,13 @@ export default function MediaPlayer({
     let resumePositionSeconds = 0;
     let restorePending = false;
     let lastSavedPositionSeconds = 0;
-    let saveInFlight = false;
-    let pendingSave = false;
+    let saveQueueRunning = false;
+    let pendingSaveJob: {
+      positionSeconds: number;
+      durationSeconds: number;
+      keepalive: boolean;
+      resolvers: Array<() => void>;
+    } | null = null;
     let saveProgress: (force?: boolean) => Promise<void> = async () => undefined;
 
     const markReady = () => {
@@ -112,12 +117,38 @@ export default function MediaPlayer({
     video?.addEventListener("pause", pauseUpdate);
     video?.addEventListener("ended", endedUpdate);
 
-    saveProgress = async (force = false) => {
-      if (resource.kind !== "media" || !video || disposed) return;
-      if (saveInFlight) {
-        if (force) pendingSave = true;
-        return;
+    const runSaveQueue = async () => {
+      if (saveQueueRunning) return;
+      saveQueueRunning = true;
+      try {
+        while (pendingSaveJob) {
+          const job = pendingSaveJob;
+          pendingSaveJob = null;
+          try {
+            await fetch("/api/watch-progress/" + encodeURIComponent(resource.id), {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                positionSeconds: job.positionSeconds,
+                durationSeconds: job.durationSeconds,
+              }),
+              cache: "no-store",
+              keepalive: job.keepalive,
+            });
+          } catch {
+            // The current session keeps the latest local position and retries on a later update.
+          } finally {
+            job.resolvers.forEach((resolve) => resolve());
+          }
+        }
+      } finally {
+        saveQueueRunning = false;
+        if (pendingSaveJob) void runSaveQueue();
       }
+    };
+
+    saveProgress = (force = false) => {
+      if (resource.kind !== "media" || !video || disposed) return Promise.resolve();
       const positionSeconds = video.currentTime;
       const durationSeconds = video.duration;
       if (
@@ -126,35 +157,29 @@ export default function MediaPlayer({
         !Number.isFinite(durationSeconds) ||
         durationSeconds <= 0 ||
         durationSeconds > 86_400
-      ) return;
+      ) return Promise.resolve();
       if (
         !force &&
         Math.abs(positionSeconds - lastSavedPositionSeconds) < PROGRESS_SAVE_INTERVAL_SECONDS
-      ) return;
+      ) return Promise.resolve();
 
-      saveInFlight = true;
-      pendingSave = false;
       lastSavedPositionSeconds = positionSeconds;
-      try {
-        await fetch("/api/watch-progress/" + encodeURIComponent(resource.id), {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+      return new Promise<void>((resolve) => {
+        if (pendingSaveJob) {
+          pendingSaveJob.positionSeconds = positionSeconds;
+          pendingSaveJob.durationSeconds = durationSeconds;
+          pendingSaveJob.keepalive = pendingSaveJob.keepalive || force;
+          pendingSaveJob.resolvers.push(resolve);
+        } else {
+          pendingSaveJob = {
             positionSeconds,
             durationSeconds,
-          }),
-          cache: "no-store",
-          keepalive: force,
-        });
-      } catch {
-        // A later timeupdate or close event retries the most recent position.
-      } finally {
-        saveInFlight = false;
-        if (pendingSave && !disposed) {
-          pendingSave = false;
-          void saveProgress(true);
+            keepalive: force,
+            resolvers: [resolve],
+          };
         }
-      }
+        void runSaveQueue();
+      });
     };
     saveProgressRef.current = () => saveProgress(true);
 
