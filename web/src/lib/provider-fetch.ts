@@ -415,7 +415,7 @@ export async function fetchProviderStream(
       throw new ProviderFetchError("The playback request was cancelled.");
     }
 
-    const hostname = current.hostname.replace(/^\\[|\\]$/g, "").toLowerCase();
+    const hostname = current.hostname.replaceAll("[", "").replaceAll("]", "").toLowerCase();
     const addresses = await resolvePublicAddresses(hostname);
     const response = await requestPinnedStream(current, addresses[0], range, options.signal);
     const statusCode = response.statusCode ?? 0;
