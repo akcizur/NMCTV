@@ -14,6 +14,23 @@ jobs:
     name: NMCTV Web SaaS
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: nmctv
+          POSTGRES_USER: nmctv
+          POSTGRES_PASSWORD: nmctv_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nmctv -d nmctv"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://nmctv:nmctv_ci@localhost:5432/nmctv
+      DATABASE_SSL: "false"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,12 +43,20 @@ jobs:
       - name: Install dependencies
         working-directory: web
         run: npm install --no-audit --no-fund
+      - name: Apply PostgreSQL migrations
+        working-directory: web
+        run: npm run db:migrate
+
       - name: Type-check
         working-directory: web
         run: npm run typecheck
       - name: Production build
         working-directory: web
         run: npm run build
+
+      - name: Production authentication smoke test
+        working-directory: web
+        run: node scripts/smoke-auth.mjs
 
   desktop:
     name: Kotlin Multiplatform desktop compile
