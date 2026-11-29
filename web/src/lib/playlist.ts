@@ -390,3 +390,165 @@ export function parseXtreamCatalogue(
 }
 
 export { parseXtreamCategories };
+
+
+export type ParsedSeriesEpisode = {
+  externalId: string;
+  title: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  seasonName: string;
+  durationSeconds: number | null;
+  overview: string;
+  posterUrl: string | null;
+  rating: number | null;
+  streamUrl: string;
+};
+
+export const MAX_IMPORTED_SERIES_EPISODES = 1_000;
+
+export function buildXtreamSeriesInfoUrl(
+  serverUrl: string,
+  username: string,
+  password: string,
+  seriesId: string,
+): string {
+  if (!/^\\d{1,20}$/.test(seriesId)) {
+    throw new Error("The Xtream series ID is invalid.");
+  }
+  const url = new URL(buildXtreamApiUrl(serverUrl, username, password, "get_series_info"));
+  url.searchParams.set("series_id", seriesId);
+  return url.toString();
+}
+
+function seriesDurationSeconds(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const seconds = Math.floor(value);
+    return seconds >= 0 && seconds <= 86_400 ? seconds : null;
+  }
+  if (typeof value !== "string" || !value.trim()) return null;
+  if (/^\\d{1,5}$/.test(value.trim())) {
+    const seconds = Number(value);
+    return seconds <= 86_400 ? seconds : null;
+  }
+  const match = /^(\\d{1,2}):(\\d{2}):(\\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const seconds = Number(match[1]) * 3_600 + Number(match[2]) * 60 + Number(match[3]);
+  return seconds <= 86_400 ? seconds : null;
+}
+
+function seriesSeasonNumber(value: unknown, fallback: number): number {
+  const number = typeof value === "string" || typeof value === "number" ? Number(value) : fallback;
+  return Number.isInteger(number) && number >= 0 && number <= 1_000 ? number : fallback;
+}
+
+function seriesEpisodeNumber(value: unknown, fallback: number): number {
+  const number = typeof value === "string" || typeof value === "number" ? Number(value) : fallback;
+  if (!Number.isFinite(number) || number < 0 || number > 99_999) return fallback;
+  return Math.round(number * 100) / 100;
+}
+
+export function parseXtreamSeriesEpisodes(
+  text: string,
+  secrets: XtreamSecrets,
+): ParsedSeriesEpisode[] {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    throw new Error("The Xtream provider returned invalid series information JSON.");
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("The Xtream provider returned invalid series information.");
+  }
+
+  const root = payload as Record<string, unknown>;
+  const rawEpisodes = root.episodes;
+  if (!rawEpisodes || typeof rawEpisodes !== "object" || Array.isArray(rawEpisodes)) {
+    throw new Error("The Xtream provider did not return a series episode catalogue.");
+  }
+
+  const rawSeasons = Array.isArray(root.seasons) ? root.seasons : [];
+  const seasonNames = new Map<number, string>();
+  for (const rawSeason of rawSeasons) {
+    if (!rawSeason || typeof rawSeason !== "object") continue;
+    const season = rawSeason as Record<string, unknown>;
+    const number = seriesSeasonNumber(season.season_number ?? season.id, -1);
+    const name = cleanText(season.name, "", 160);
+    if (number >= 0 && name) seasonNames.set(number, name);
+  }
+
+  const base = new URL(secrets.serverUrl);
+  const basePath = base.pathname.replace(/\\/+$/, "");
+  const seen = new Set<string>();
+  const episodes: ParsedSeriesEpisode[] = [];
+
+  for (const [seasonKey, rawRows] of Object.entries(rawEpisodes as Record<string, unknown>)) {
+    if (!Array.isArray(rawRows)) continue;
+    const fallbackSeason = seriesSeasonNumber(seasonKey, -1);
+    if (fallbackSeason < 0) continue;
+
+    for (let index = 0; index < rawRows.length; index += 1) {
+      const raw = rawRows[index];
+      if (!raw || typeof raw !== "object") continue;
+      const row = raw as Record<string, unknown>;
+      const rawId = row.id ?? row.episode_id ?? row.stream_id;
+      if (
+        (typeof rawId !== "string" && typeof rawId !== "number") ||
+        !/^\\d{1,20}$/.test(String(rawId))
+      ) continue;
+
+      const externalId = String(rawId);
+      if (seen.has(externalId)) continue;
+      seen.add(externalId);
+
+      const seasonNumber = seriesSeasonNumber(row.season ?? row.season_number, fallbackSeason);
+      const episodeNumber = seriesEpisodeNumber(row.episode_num ?? row.episode_number, index + 1);
+      const info = row.info && typeof row.info === "object" && !Array.isArray(row.info)
+        ? row.info as Record<string, unknown>
+        : {};
+      const extension = typeof row.container_extension === "string" &&
+        /^[a-z0-9]{1,8}$/i.test(row.container_extension)
+        ? row.container_extension.toLowerCase()
+        : "mp4";
+      const stream = new URL(base.toString());
+      stream.pathname = basePath + "/series/" +
+        encodeURIComponent(secrets.username) + "/" +
+        encodeURIComponent(secrets.password) + "/" +
+        encodeURIComponent(externalId) + "." + extension;
+      stream.search = "";
+      stream.hash = "";
+
+      const fallbackTitle = "Episode " + episodeNumber;
+      const posterUrl = safePosterUrl(
+        info.movie_image ?? info.cover_big ?? row.movie_image ?? row.cover,
+      );
+      const durationSeconds = seriesDurationSeconds(
+        info.duration_secs ?? row.duration_secs ?? info.duration ?? row.duration,
+      );
+
+      episodes.push({
+        externalId,
+        title: cleanText(row.title ?? row.name, fallbackTitle, 300),
+        seasonNumber,
+        episodeNumber,
+        seasonName: seasonNames.get(seasonNumber) ?? "Season " + seasonNumber,
+        durationSeconds,
+        overview: cleanText(info.plot ?? row.plot ?? row.overview, "", 4_000),
+        posterUrl,
+        rating: catalogueRating(info.rating ?? row.rating),
+        streamUrl: stream.toString(),
+      });
+
+      if (episodes.length > MAX_IMPORTED_SERIES_EPISODES) {
+        throw new Error("The Xtream series exceeds the 1,000 episode import limit.");
+      }
+    }
+  }
+
+  return episodes.sort((left, right) =>
+    left.seasonNumber - right.seasonNumber ||
+    left.episodeNumber - right.episodeNumber ||
+    left.title.localeCompare(right.title),
+  );
+}
