@@ -36,6 +36,29 @@ assert.deepEqual(
   "English dictionary is missing Czech keys.",
 );
 
+function dictionaryValues(block) {
+  const values = new Map();
+  const matcher = /^\s*"([^"]+)":\s*("(?:\\.|[^"])*")\s*,?$/gm;
+  for (const match of block.matchAll(matcher)) values.set(match[1], JSON.parse(match[2]));
+  return values;
+}
+
+function interpolationTokens(value) {
+  return [...value.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)]
+    .map((match) => match[1])
+    .sort();
+}
+
+const enValues = dictionaryValues(enBlock);
+const csValues = dictionaryValues(csBlock);
+for (const key of enSet) {
+  assert.deepEqual(
+    interpolationTokens(csValues.get(key) ?? ""),
+    interpolationTokens(enValues.get(key) ?? ""),
+    "Translation changed interpolation placeholders for " + key,
+  );
+}
+
 const uiFiles = [
   "app/page.tsx",
   "app/login/auth-form.tsx",
@@ -55,6 +78,11 @@ const workspaceSource = await read("app/workspace/workspace-client.tsx");
 const sectionKeysBlock = workspaceSource.match(/const sectionKeys[\s\S]*?\n};/i)?.[0] ?? "";
 for (const match of sectionKeysBlock.matchAll(/:\s*"([^"]+)"/g)) {
   assert.ok(enSet.has(match[1]), "Missing section translation: " + match[1]);
+}
+
+const areasBlock = workspaceSource.match(/const areas = \[[\s\S]*?\n\];/i)?.[0] ?? "";
+for (const match of areasBlock.matchAll(/(?:nameKey|detailKey):\s*"([^"]+)"/g)) {
+  assert.ok(enSet.has(match[1]), "Missing media area translation: " + match[1]);
 }
 
 const nativeResourceFiles = [
