@@ -87,7 +87,7 @@ async function storeCatalogue(
       );
 
       const itemByKey = new Map(
-        batch.map((item) => [item.mediaType + ":" + item.externalId, item]),
+        batch.map((item) => [item.mediaType + ":" + item.externalId, item] as const),
       );
       const secretValues: unknown[] = [];
       const secretTuples: string[] = [];
@@ -189,8 +189,8 @@ export async function POST(request: Request, context: RouteContext) {
 
     let secrets: { serverUrl: string; username: string; password: string };
     try {
-      secrets = decryptMediaSourceSecrets(source.secret_ciphertext);
-      if (!("serverUrl" in secrets) || !("username" in secrets) || !("password" in secrets)) {
+      secrets = decryptMediaSourceSecrets<{ serverUrl: string; username: string; password: string }>(source.secret_ciphertext);
+      if (typeof secrets.serverUrl !== "string" || typeof secrets.username !== "string" || typeof secrets.password !== "string") {
         throw new Error("The saved Xtream credentials are invalid.");
       }
     } catch (error) {
