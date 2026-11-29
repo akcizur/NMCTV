@@ -1,0 +1,10 @@
+"Home" = "Domů";
+"Search" = "Hledat";
+"Library" = "Knihovna";
+"Settings" = "Nastavení";
+"profile_pin_retry_after" = "Zkuste to znovu za %d s.";
+"profile_pin_incorrect" = "Nesprávný PIN.";
+"profile_pin_title" = "Zadejte PIN profilu %@";
+"profile_pin_placeholder" = "Čtyřmístný PIN";
+"common_cancel" = "Zrušit";
+"profile_unlock" = "Odemknout";
