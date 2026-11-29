@@ -272,7 +272,15 @@ const messages: Record<Locale, Record<string, string>> = {
     "error.invalidCategoryJson": "The Xtream provider returned invalid category JSON.",
     "error.invalidCategoryList": "The Xtream provider returned an invalid category list.",
     "error.catalogueItemNotFound": "Catalogue item not found.",
-    "error.chooseCatalogueType": "Choose movies or series."
+    "error.chooseCatalogueType": "Choose movies or series.",
+    "error.seriesNotFound": "Series not found.",
+    "error.episodeUnsupportedProvider": "Episode import currently supports Xtream sources only.",
+    "error.enableEpisodeSource": "Enable the source before importing episodes.",
+    "error.seriesEpisodeCooldown": "Series episodes were checked recently. Wait 60 seconds before trying again.",
+    "error.invalidSeriesInfoJson": "The Xtream provider returned invalid series information JSON.",
+    "error.invalidSeriesInfo": "The Xtream provider returned invalid series information.",
+    "error.seriesEpisodeCatalogue": "The Xtream provider did not return a series episode catalogue.",
+    "error.seriesEpisodeLimit": "The Xtream series exceeds the 1,000 episode import limit."
   },
   cs: {
     "language.label": "Jazyk",
@@ -534,7 +542,15 @@ const messages: Record<Locale, Record<string, string>> = {
     "error.invalidCategoryJson": "Poskytovatel Xtream vrátil neplatný JSON kategorií.",
     "error.invalidCategoryList": "Poskytovatel Xtream nevrátil platný seznam kategorií.",
     "error.catalogueItemNotFound": "Položka katalogu nebyla nalezena.",
-    "error.chooseCatalogueType": "Vyberte filmy nebo seriály."
+    "error.chooseCatalogueType": "Vyberte filmy nebo seriály.",
+    "error.seriesNotFound": "Seriál nebyl nalezen.",
+    "error.episodeUnsupportedProvider": "Import epizod aktuálně podporuje pouze zdroje Xtream.",
+    "error.enableEpisodeSource": "Před importem epizod tento zdroj nejprve aktivujte.",
+    "error.seriesEpisodeCooldown": "Epizody seriálu byly kontrolovány nedávno. Před dalším pokusem počkejte 60 sekund.",
+    "error.invalidSeriesInfoJson": "Poskytovatel Xtream vrátil neplatný JSON s informacemi o seriálu.",
+    "error.invalidSeriesInfo": "Poskytovatel Xtream vrátil neplatné informace o seriálu.",
+    "error.seriesEpisodeCatalogue": "Poskytovatel Xtream nevrátil katalog epizod seriálu.",
+    "error.seriesEpisodeLimit": "Seriál překračuje limit importu 1 000 epizod."
   }
 };
 
