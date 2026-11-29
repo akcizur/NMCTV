@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { parseM3UPlaylist, parseM3UPlaylistDocument, buildXtreamApiUrl, buildXtreamXmltvUrl, buildXtreamSeriesInfoUrl, parseXtreamLiveStreams, parseXtreamCatalogue, parseXtreamCategories, parseXtreamSeriesEpisodes } from "../src/lib/playlist.ts";
 import { parseXmltv } from "../src/lib/xmltv.ts";
-import { isPublicIpAddress } from "../src/lib/provider-fetch.ts";
+import { isPublicIpAddress, isValidProviderByteRange } from "../src/lib/provider-fetch.ts";
+import { isHlsMimeType, isHlsPlaylistUrl, rewriteHlsPlaylist } from "../src/lib/hls-playlist.ts";
 
 const m3u = [
   '#EXTM3U url-tvg="https://guide.example.test/xmltv.xml"',
@@ -71,6 +72,59 @@ assert.equal(isPublicIpAddress("::1"), false);
 assert.equal(isPublicIpAddress("fc00::1"), false);
 assert.equal(isPublicIpAddress("fe80::1"), false);
 assert.equal(isPublicIpAddress("2001:4860:4860::8888"), true);
+
+assert.equal(isValidProviderByteRange("bytes=0-512"), true);
+assert.equal(isValidProviderByteRange("bytes=512-"), true);
+assert.equal(isValidProviderByteRange("bytes=-512"), true);
+assert.equal(isValidProviderByteRange("bytes=512-511"), false);
+assert.equal(isValidProviderByteRange("bytes=0-1,4-5"), false);
+assert.equal(isValidProviderByteRange("bytes=--1"), false);
+assert.equal(isValidProviderByteRange("items=0-10"), false);
+assert.equal(isValidProviderByteRange("bytes=999999999999999999-"), false);
+
+assert.equal(isHlsPlaylistUrl("https://media.example.test/live/index.m3u8?auth=opaque"), true);
+assert.equal(isHlsPlaylistUrl("https://media.example.test/movie.mp4"), false);
+assert.equal(isHlsMimeType("application/vnd.apple.mpegurl; charset=utf-8"), true);
+assert.equal(isHlsMimeType("video/mp2t"), false);
+
+const hlsPlaylist = [
+  "#EXTM3U",
+  "#EXT-X-VERSION:7",
+  '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",URI="audio/en.m3u8"',
+  "#EXT-X-STREAM-INF:BANDWIDTH=2200000",
+  "video/1080p.m3u8",
+  '#EXT-X-KEY:METHOD=AES-128,URI="../keys/key.bin"',
+  '#EXT-X-MAP:URI="../init.mp4"',
+  "segment-0001.m4s",
+  '#EXT-X-SESSION-KEY:METHOD=AES-128,URI="https://cdn.example.test/keys/session.key?sig=secret"',
+  "#EXT-X-ENDLIST",
+].join("\\n");
+const rewrittenHlsUrls = [];
+const rewrittenHls = rewriteHlsPlaylist(
+  hlsPlaylist,
+  "https://provider.example.test/hls/master.m3u8?session=hidden",
+  (url) => {
+    rewrittenHlsUrls.push(url);
+    return "/api/playback/stream?token=opaque";
+  },
+);
+assert.equal(rewrittenHlsUrls.length, 5);
+assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/hls/audio/en.m3u8"));
+assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/hls/video/1080p.m3u8"));
+assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/keys/key.bin"));
+assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/init.mp4"));
+assert.ok(rewrittenHlsUrls.includes("https://cdn.example.test/keys/session.key?sig=secret"));
+assert.equal((rewrittenHls.match(/\\/api\\/playback\\/stream/g) ?? []).length, 5);
+assert.ok(!rewrittenHls.includes("provider.example.test"));
+assert.ok(!rewrittenHls.includes("sig=secret"));
+assert.throws(
+  () => rewriteHlsPlaylist("#EXTM3U\\njavascript:alert(1)", "https://provider.example.test/master.m3u8", () => "/proxy"),
+  /unsupported resource URI/i,
+);
+assert.throws(
+  () => rewriteHlsPlaylist("not a manifest", "https://provider.example.test/master.m3u8", () => "/proxy"),
+  /valid HLS playlist/i,
+);
 
 assert.throws(() => parseM3UPlaylist("#EXTM3U\n#EXTINF:-1,Invalid\ndata:video/mp2t,AAAA"), /No supported/);
 assert.throws(() => parseXtreamLiveStreams("not json", xtreamSecrets), /invalid JSON/);
