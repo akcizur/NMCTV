@@ -159,3 +159,86 @@ assert.equal(
 assert.throws(() => parseXtreamCatalogue("not json", xtreamSecrets, "movie"), /invalid catalogue JSON/i);
 
 process.stdout.write("NMCTV media parser and provider-address tests passed.\n");
+
+
+const seriesInfoUrl = new URL(buildXtreamSeriesInfoUrl(
+  xtreamSecrets.serverUrl,
+  xtreamSecrets.username,
+  xtreamSecrets.password,
+  "901",
+));
+assert.equal(seriesInfoUrl.pathname, "/portal/player_api.php");
+assert.equal(seriesInfoUrl.searchParams.get("action"), "get_series_info");
+assert.equal(seriesInfoUrl.searchParams.get("series_id"), "901");
+assert.throws(
+  () => buildXtreamSeriesInfoUrl(xtreamSecrets.serverUrl, xtreamSecrets.username, xtreamSecrets.password, "../901"),
+  /invalid/i,
+);
+
+const parsedEpisodes = parseXtreamSeriesEpisodes(JSON.stringify({
+  seasons: [
+    { season_number: 1, name: "Season One" },
+    { season_number: 0, name: "Specials" },
+  ],
+  episodes: {
+    "1": [
+      {
+        id: 1201,
+        episode_num: 2,
+        title: "Second Episode",
+        container_extension: "mkv",
+        info: {
+          duration_secs: 2700,
+          plot: "The second test episode.",
+          movie_image: "https://cdn.example.test/episodes/second.jpg",
+          rating: "8.1",
+        },
+      },
+      {
+        id: 1200,
+        episode_num: 1,
+        title: "Pilot",
+        container_extension: "mp4",
+        info: { duration: "00:42:13", plot: "The pilot." },
+      },
+    ],
+    "0": [
+      { id: 1199, episode_num: 0, title: "Special", container_extension: "mp4" },
+    ],
+  },
+}), xtreamSecrets);
+assert.equal(parsedEpisodes.length, 3);
+assert.equal(parsedEpisodes[0].externalId, "1199", "Episodes must be ordered by season and episode number.");
+assert.equal(parsedEpisodes[0].seasonName, "Specials");
+assert.equal(parsedEpisodes[1].title, "Pilot");
+assert.equal(parsedEpisodes[1].durationSeconds, 2533);
+assert.equal(parsedEpisodes[2].seasonNumber, 1);
+assert.equal(parsedEpisodes[2].episodeNumber, 2);
+assert.equal(parsedEpisodes[2].seasonName, "Season One");
+assert.equal(parsedEpisodes[2].durationSeconds, 2700);
+assert.equal(parsedEpisodes[2].rating, 8.1);
+assert.equal(parsedEpisodes[2].overview, "The second test episode.");
+assert.equal(parsedEpisodes[2].posterUrl, "https://cdn.example.test/episodes/second.jpg");
+const episodeStream = new URL(parsedEpisodes[2].streamUrl);
+assert.equal(episodeStream.pathname, "/portal/series/test%20user/p%40ss%2Fword/1201.mkv");
+assert.equal(episodeStream.search, "");
+
+const duplicateEpisodes = parseXtreamSeriesEpisodes(JSON.stringify({
+  episodes: {
+    "1": [
+      { id: 77, episode_num: 1, title: "One" },
+      { id: 77, episode_num: 2, title: "Duplicate ID" },
+      { id: "77/../../admin", episode_num: 3, title: "Invalid ID" },
+    ],
+  },
+}), xtreamSecrets);
+assert.equal(duplicateEpisodes.length, 1, "Episode stream IDs must be unique and safe.");
+assert.equal(
+  parseXtreamSeriesEpisodes(JSON.stringify({ seasons: [], episodes: {} }), xtreamSecrets).length,
+  0,
+  "A valid series with no published episodes must be accepted.",
+);
+assert.throws(
+  () => parseXtreamSeriesEpisodes(JSON.stringify({ episodes: [] }), xtreamSecrets),
+  /episode catalogue/i,
+);
