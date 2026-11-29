@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
+import { detectMediaStreamType } from "@/src/lib/stream-type";
 import { getCurrentUser, isSameOriginRequest } from "@/src/lib/auth";
 import { decryptMediaSourceValue } from "@/src/lib/source-secrets";
 import {
   createPlaybackToken,
   findAuthorizedPlaybackResource,
   getPlaybackProxyUrl,
-  isHlsStreamUrl,
   isResourceId,
   PLAYBACK_SESSION_TTL_MS,
   type PlaybackResourceKind,
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       title: resource.title,
       mediaType: resource.mediaType,
       durationSeconds: resource.durationSeconds,
-      streamType: isHlsStreamUrl(url) ? "hls" : "file",
+      streamType: detectMediaStreamType(url),
       playbackUrl: getPlaybackProxyUrl(token),
       expiresAt: new Date(expiresAt).toISOString(),
     }, { headers: { "Cache-Control": "no-store" } });
