@@ -123,4 +123,5 @@ export type MediaCatalogueItem = {
   releaseYear: number | null;
   rating: number | null;
   inLibrary: boolean;
+  isAvailable: boolean;
 };
