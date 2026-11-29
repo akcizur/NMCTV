@@ -38,9 +38,10 @@ jobs:
           AUTH_HEADER="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
           git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH_HEADER"
           git checkout -B nmctv-init origin/main
-          # The upstream tree has an unregistered stale libass-android gitlink.
+          # Remove two stale gitlinks that upstream forgot to declare in .gitmodules.
           git update-index --force-remove libass-android || true
-          rm -rf libass-android
+          git update-index --force-remove vendor/quickjs-kt || true
+          rm -rf libass-android vendor/quickjs-kt
 
       - name: Rebrand and add NMCTV extension
         shell: bash
@@ -80,6 +81,21 @@ jobs:
               'plugins {\n    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"\n}\n\n',
               "",
           )
+
+          # Keep the existing upstream resource package stable after rootProject.name
+          # changes, otherwise generated Compose Res imports in the upstream sources break.
+          compose_build_path = "composeApp/build.gradle.kts"
+          compose_build = read(compose_build_path)
+          resource_package_block = """compose.resources {
+              packageOfResClass = "nuvio.composeapp.generated.resources"
+          }
+
+          """
+          if "packageOfResClass" not in compose_build:
+              if "kotlin {\n" not in compose_build:
+                  raise SystemExit("Could not locate Compose Kotlin configuration")
+              compose_build = compose_build.replace("kotlin {\n", resource_package_block + "kotlin {\n", 1)
+              write(compose_build_path, compose_build)
 
           # Android application id and variant ids.
           android_build = read("androidApp/build.gradle.kts")
