@@ -8,9 +8,12 @@ application layer.
 
 Requirements: Node.js 26 LTS, npm and Docker Compose.
 
-Copy the local environment template, change POSTGRES_PASSWORD, then run:
+Copy the local environment template, change POSTGRES_PASSWORD and set a unique
+32-byte base64 encryption key, then run:
 
     cp .env.example .env
+    node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+    # paste the generated value into NMCTV_SECRETS_KEY in .env
     docker compose up --build
 
 Open http://localhost:3000. The web service exposes /api/health and
@@ -23,9 +26,9 @@ For frontend-only development:
     npm install
     npm run dev
 
-More details are in web/README.md. The web foundation now includes email/password
-registration, sign-in, secure session cookies and a protected workspace; email
-verification and account recovery remain future work.
+More details are in web/README.md. NMCTV includes email/password registration,
+secure session cookies, a protected workspace, and encrypted M3U/Xtream source
+management. Email verification and account recovery remain future work.
 
 ## Repository layout
 

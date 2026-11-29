@@ -30,6 +30,7 @@ services:
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       DATABASE_URL: postgresql://nmctv:${POSTGRES_PASSWORD:-nmctv_dev_only}@database:5432/nmctv
       DATABASE_SSL: "false"
+      NMCTV_SECRETS_KEY: ${NMCTV_SECRETS_KEY:-}
     ports:
       - "3000:3000"
     healthcheck:
