@@ -218,6 +218,7 @@ assert.match(dictionarySource, /nmctv_locale=/, "The language preference must pe
 assert.match(dictionarySource, /aria-pressed=\{locale === "en"\}/, "The active language must be announced to assistive technology.");
 
 process.stdout.write(
-  "NMCTV locale tests passed: " + enKeys.length + " matching English/Czech keys and " +
-  referenced.size + " UI references.\n",
+  "NMCTV locale tests passed: " + enKeys.length + " matching English/Czech keys, " +
+  referenced.size + " UI references, " + nativeBaseKeyCount +
+  " common Compose resources plus Android and iOS EN/CZ resources.\\n",
 );
