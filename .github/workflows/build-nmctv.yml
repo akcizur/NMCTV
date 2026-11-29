@@ -54,6 +54,10 @@ jobs:
         working-directory: web
         run: npm run build
 
+      - name: Production authentication smoke test
+        working-directory: web
+        run: node scripts/smoke-auth.mjs
+
   desktop:
     name: Kotlin Multiplatform desktop compile
     runs-on: ubuntu-latest
