@@ -413,7 +413,7 @@ export function buildXtreamSeriesInfoUrl(
   password: string,
   seriesId: string,
 ): string {
-  if (!/^\\d{1,20}$/.test(seriesId)) {
+  if (!/^\d{1,20}$/.test(seriesId)) {
     throw new Error("The Xtream series ID is invalid.");
   }
   const url = new URL(buildXtreamApiUrl(serverUrl, username, password, "get_series_info"));
@@ -427,11 +427,11 @@ function seriesDurationSeconds(value: unknown): number | null {
     return seconds >= 0 && seconds <= 86_400 ? seconds : null;
   }
   if (typeof value !== "string" || !value.trim()) return null;
-  if (/^\\d{1,5}$/.test(value.trim())) {
+  if (/^\d{1,5}$/.test(value.trim())) {
     const seconds = Number(value);
     return seconds <= 86_400 ? seconds : null;
   }
-  const match = /^(\\d{1,2}):(\\d{2}):(\\d{2})$/.exec(value.trim());
+  const match = /^(\d{1,2}):(\d{2}):(\d{2})$/.exec(value.trim());
   if (!match) return null;
   const seconds = Number(match[1]) * 3_600 + Number(match[2]) * 60 + Number(match[3]);
   return seconds <= 86_400 ? seconds : null;
@@ -479,7 +479,7 @@ export function parseXtreamSeriesEpisodes(
   }
 
   const base = new URL(secrets.serverUrl);
-  const basePath = base.pathname.replace(/\\/+$/, "");
+  const basePath = base.pathname.replace(/\/+$/, "");
   const seen = new Set<string>();
   const episodes: ParsedSeriesEpisode[] = [];
 
@@ -495,7 +495,7 @@ export function parseXtreamSeriesEpisodes(
       const rawId = row.id ?? row.episode_id ?? row.stream_id;
       if (
         (typeof rawId !== "string" && typeof rawId !== "number") ||
-        !/^\\d{1,20}$/.test(String(rawId))
+        !/^\d{1,20}$/.test(String(rawId))
       ) continue;
 
       const externalId = String(rawId);
