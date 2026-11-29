@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import type { MediaProviderKey, MediaSourceSummary } from "@/src/lib/media-sources";
+import type {
+  MediaChannelSummary,
+  MediaProviderKey,
+  MediaSourceSummary,
+} from "@/src/lib/media-sources";
 
 const sections = ["Overview", "Discover", "Sources", "My library", "Live TV", "Settings"] as const;
 type Section = (typeof sections)[number];
@@ -19,6 +23,12 @@ function providerName(providerKey: MediaProviderKey) {
   return providerKey === "m3u" ? "M3U playlist" : "Xtream API";
 }
 
+function syncLabel(source: MediaSourceSummary) {
+  if (source.syncStatus === "failed") return "Last sync failed";
+  if (source.syncStatus === "success") return source.channelCount + " channels imported";
+  return "Not synchronised";
+}
+
 export default function WorkspaceClient({
   user,
   initialSources,
@@ -29,6 +39,9 @@ export default function WorkspaceClient({
   const [section, setSection] = useState<Section>("Overview");
   const [query, setQuery] = useState("");
   const [sources, setSources] = useState(initialSources);
+  const [channels, setChannels] = useState<MediaChannelSummary[]>([]);
+  const [channelsLoading, setChannelsLoading] = useState(false);
+  const [channelError, setChannelError] = useState("");
   const [providerKey, setProviderKey] = useState<MediaProviderKey>("m3u");
   const [displayName, setDisplayName] = useState("");
   const [playlistUrl, setPlaylistUrl] = useState("");
@@ -38,7 +51,35 @@ export default function WorkspaceClient({
   const [sourceError, setSourceError] = useState("");
   const [sourceNotice, setSourceNotice] = useState("");
   const [sourceBusy, setSourceBusy] = useState(false);
+  const [syncingSourceId, setSyncingSourceId] = useState<string | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    if (section !== "Live TV") return;
+
+    const controller = new AbortController();
+    async function loadChannels() {
+      setChannelsLoading(true);
+      setChannelError("");
+      try {
+        const response = await fetch("/api/channels?limit=500", {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const result = await response.json() as { channels?: MediaChannelSummary[]; error?: string };
+        if (!response.ok) throw new Error(result.error || "Channels could not be loaded.");
+        setChannels(result.channels ?? []);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setChannelError(error instanceof Error ? error.message : "Channels could not be loaded.");
+      } finally {
+        if (!controller.signal.aborted) setChannelsLoading(false);
+      }
+    }
+
+    void loadChannels();
+    return () => controller.abort();
+  }, [section]);
 
   async function signOut() {
     try {
@@ -80,7 +121,7 @@ export default function WorkspaceClient({
       setServerUrl("");
       setUsername("");
       setPassword("");
-      setSourceNotice("Source saved. Media synchronisation is not enabled yet.");
+      setSourceNotice("Source saved. Run synchronisation to import its channels.");
     } catch {
       setSourceError("The service could not be reached. Check the connection and try again.");
     } finally {
@@ -108,6 +149,45 @@ export default function WorkspaceClient({
     }
   }
 
+  async function syncSource(source: MediaSourceSummary) {
+    setSourceError("");
+    setSourceNotice("");
+    setSyncingSourceId(source.id);
+    try {
+      const response = await fetch("/api/sources/" + source.id + "/sync", {
+        method: "POST",
+      });
+      const result = await response.json() as {
+        source?: MediaSourceSummary;
+        imported?: number;
+        error?: string;
+      };
+      if (!response.ok || !result.source) {
+        setSourceError(result.error || "The source could not be synchronised.");
+        setSources((current) => current.map((item) =>
+          item.id === source.id
+            ? { ...item, syncStatus: "failed" as const, lastSyncError: result.error || "Sync failed." }
+            : item,
+        ));
+        return;
+      }
+
+      setSources((current) => current.map((item) =>
+        item.id === source.id ? result.source! : item,
+      ));
+      setSourceNotice((result.imported ?? 0) + " channels imported from " + source.displayName + ".");
+      if (section === "Live TV") {
+        const channelResponse = await fetch("/api/channels?limit=500", { cache: "no-store" });
+        const channelResult = await channelResponse.json() as { channels?: MediaChannelSummary[] };
+        if (channelResponse.ok) setChannels(channelResult.channels ?? []);
+      }
+    } catch {
+      setSourceError("The provider could not be reached. Check the URL and provider credentials.");
+    } finally {
+      setSyncingSourceId(null);
+    }
+  }
+
   async function removeSource(source: MediaSourceSummary) {
     if (!window.confirm("Remove “" + source.displayName + "” and its saved credentials?")) return;
     setSourceError("");
@@ -120,7 +200,8 @@ export default function WorkspaceClient({
         return;
       }
       setSources((current) => current.filter((item) => item.id !== source.id));
-      setSourceNotice("Source and its encrypted credentials were removed.");
+      setChannels((current) => current.filter((channel) => channel.sourceId !== source.id));
+      setSourceNotice("Source, imported channels and encrypted credentials were removed.");
     } catch {
       setSourceError("The service could not be reached. Try again.");
     }
@@ -134,7 +215,19 @@ export default function WorkspaceClient({
     );
   }, [query]);
 
+  const filteredChannels = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase();
+    if (!normalized) return channels;
+    return channels.filter((channel) =>
+      `${channel.title} ${channel.groupTitle} ${channel.sourceName}`.toLocaleLowerCase().includes(normalized),
+    );
+  }, [channels, query]);
+
   const enabledSources = sources.filter((source) => source.enabled).length;
+  const totalImportedChannels = sources.reduce(
+    (total, source) => total + (source.enabled ? source.channelCount : 0),
+    0,
+  );
 
   return (
     <main className="workspace">
@@ -162,6 +255,9 @@ export default function WorkspaceClient({
           <span className="connection-indicator">
             <i aria-hidden="true" />{enabledSources} active sources
           </span>
+          <span className="connection-indicator">
+            <i aria-hidden="true" />{totalImportedChannels} imported channels
+          </span>
           <Link className="sidebar-back" href="/">← Back to NMCTV</Link>
         </div>
       </aside>
@@ -176,9 +272,9 @@ export default function WorkspaceClient({
             <label className="search-field">
               <span aria-hidden="true">⌕</span>
               <input
-                aria-label="Filter media areas"
+                aria-label={section === "Live TV" ? "Filter channels" : "Filter media areas"}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Filter your space"
+                placeholder={section === "Live TV" ? "Filter channels" : "Filter your space"}
                 value={query}
               />
               <kbd>/</kbd>
@@ -199,8 +295,8 @@ export default function WorkspaceClient({
                 <p className="eyebrow">WELCOME TO YOUR WORKSPACE</p>
                 <h2>All your media.<br /><span>One place.</span></h2>
                 <p className="workspace-copy">
-                  Manage your media sources in one private workspace. Saved credentials
-                  are encrypted; channel and catalogue synchronisation is the next layer.
+                  Connect your M3U or Xtream source and import its channel list.
+                  Your provider credentials and stream addresses stay encrypted at rest.
                 </p>
               </div>
               <div className="version-stamp">
@@ -210,13 +306,13 @@ export default function WorkspaceClient({
 
             <div className="section-bar">
               <div><p className="eyebrow">MEDIA AREAS</p><h3>Explore your space</h3></div>
-              <span className="muted-count">{sources.length} sources saved</span>
+              <span className="muted-count">{totalImportedChannels} channels imported</span>
             </div>
 
             <div className="destination-list">
               {filteredAreas.map((area, index) => {
                 const configured = area.name === "Live TV"
-                  ? sources.some((source) => source.enabled)
+                  ? totalImportedChannels > 0
                   : sources.some((source) => source.enabled && source.providerKey === "xtream");
                 return (
                   <button
@@ -229,7 +325,7 @@ export default function WorkspaceClient({
                     <span className="destination-copy">
                       <strong>{area.name}</strong><small>{area.detail}</small>
                     </span>
-                    <span className="destination-state">{configured ? "Source saved · sync pending" : "No source configured"}</span>
+                    <span className="destination-state">{configured ? "Content imported" : "No content imported"}</span>
                     <span className="feature-arrow" aria-hidden="true">↗</span>
                   </button>
                 );
@@ -250,8 +346,8 @@ export default function WorkspaceClient({
             </div>
 
             <p className="source-description">
-              Add an M3U playlist or Xtream account. Credentials are encrypted before
-              they are stored and are never returned by the source API.
+              Add an M3U playlist or Xtream account. NMCTV validates public provider
+              addresses before connecting. Credentials and imported stream URLs are encrypted.
             </p>
 
             <form className="source-form" onSubmit={saveSource}>
@@ -349,7 +445,7 @@ export default function WorkspaceClient({
 
               <div className="source-form-footer">
                 <p className="auth-note">
-                  Saving only. Provider connection checks, channel import and playback are not active yet.
+                  Sync imports up to 5,000 channel records. EPG, live playback and on-demand catalogues are separate modules.
                 </p>
                 <button className="pill-button pill-button-light source-submit" disabled={sourceBusy} type="submit">
                   {sourceBusy ? "Saving…" : "Save source"}
@@ -369,11 +465,26 @@ export default function WorkspaceClient({
                   <span className="source-type-mark" aria-hidden="true">{source.providerKey === "m3u" ? "M3U" : "XT"}</span>
                   <div className="source-row-copy">
                     <strong>{source.displayName}</strong>
-                    <small>{providerName(source.providerKey)} · {source.enabled ? "Enabled" : "Paused"} · sync pending</small>
+                    <small>
+                      {providerName(source.providerKey)} · {source.enabled ? "Enabled" : "Paused"} · {syncLabel(source)}
+                    </small>
+                    {source.lastSyncedAt && (
+                      <small>Last synced {new Date(source.lastSyncedAt).toLocaleString()}</small>
+                    )}
+                    {source.lastSyncError && <small className="source-error-detail">{source.lastSyncError}</small>}
                   </div>
                   <div className="source-row-actions">
                     <button
+                      className="pill-button pill-button-light source-action"
+                      disabled={!source.enabled || syncingSourceId === source.id}
+                      onClick={() => void syncSource(source)}
+                      type="button"
+                    >
+                      {syncingSourceId === source.id ? "Syncing…" : "Sync"}
+                    </button>
+                    <button
                       className="pill-button pill-button-quiet source-action"
+                      disabled={syncingSourceId === source.id}
                       onClick={() => void toggleSource(source)}
                       type="button"
                     >
@@ -381,6 +492,7 @@ export default function WorkspaceClient({
                     </button>
                     <button
                       className="pill-button pill-button-quiet source-action"
+                      disabled={syncingSourceId === source.id}
                       onClick={() => void removeSource(source)}
                       type="button"
                     >
@@ -391,37 +503,76 @@ export default function WorkspaceClient({
               ))}
             </div>
           </section>
+        ) : section === "Live TV" ? (
+          <section className="channel-manager">
+            <div className="source-heading">
+              <div>
+                <p className="eyebrow">IMPORTED CHANNELS</p>
+                <h2>Live TV</h2>
+              </div>
+              <span className="muted-count">{filteredChannels.length} shown · {totalImportedChannels} total</span>
+            </div>
+
+            <div className="channel-toolbar">
+              <p className="source-description">
+                Channel metadata is imported from your enabled sources. Stream URLs remain encrypted and are not exposed in this list.
+              </p>
+              <button
+                className="pill-button pill-button-quiet source-action"
+                onClick={() => setSection("Sources")}
+                type="button"
+              >
+                Manage sources
+              </button>
+            </div>
+
+            {channelError && <p className="auth-message" role="alert">{channelError}</p>}
+            {channelsLoading ? (
+              <p className="source-empty">Loading your channel list…</p>
+            ) : filteredChannels.length === 0 ? (
+              <div className="channel-empty">
+                <p className="eyebrow">NOTHING IMPORTED YET</p>
+                <h3>Bring your channels together.</h3>
+                <p>Add a source and synchronise it to import the channel list into your private workspace.</p>
+                <button className="pill-button pill-button-light source-open-button" onClick={() => setSection("Sources")} type="button">
+                  Add or sync a source
+                </button>
+              </div>
+            ) : (
+              <div className="channel-list">
+                {filteredChannels.map((channel, index) => (
+                  <div className="channel-row" key={channel.id}>
+                    <span className="channel-number">{String(index + 1).padStart(3, "0")}</span>
+                    <div className="channel-row-copy">
+                      <strong>{channel.title}</strong>
+                      <small>{channel.groupTitle} · {channel.sourceName}</small>
+                    </div>
+                    <span className="channel-state">Imported</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         ) : (
           <section className="empty-workspace">
             <p className="eyebrow">NMCTV FOUNDATION</p>
             <h2>
               {section === "My library"
                 ? "Your library starts here."
-                : section === "Live TV"
-                  ? sources.length > 0
-                    ? "Your source is saved. Channel sync is next."
-                    : "Live TV is not connected yet."
-                  : "Your preferences belong here."}
+                : "Your preferences belong here."}
             </h2>
             <p>
               {section === "Settings"
                 ? "Account, subscription and playback preferences will be managed here when the online service layer is connected."
-                : section === "Live TV"
-                  ? "Provider details are safely stored, but channel import, guide data and streaming playback are not implemented yet."
-                  : "This area is prepared for the NMCTV media catalogue API. No demo media or fictitious account data is displayed."}
+                : "This area is prepared for the NMCTV media catalogue API. No demo media or fictitious account data is displayed."}
             </p>
-            {section === "Live TV" && (
-              <button className="pill-button pill-button-light source-open-button" onClick={() => setSection("Sources")} type="button">
-                Manage sources
-              </button>
-            )}
             <span className="status-line"><i aria-hidden="true" />Service integration pending</span>
           </section>
         )}
 
         <footer className="workspace-footer">
           <span>NMCTV · WEB PLATFORM</span>
-          <span>Sources saved: <strong>{sources.length}</strong> · Content sync: <strong>Pending</strong></span>
+          <span>Sources: <strong>{enabledSources} active</strong> · Channels: <strong>{totalImportedChannels} imported</strong></span>
         </footer>
       </section>
     </main>
