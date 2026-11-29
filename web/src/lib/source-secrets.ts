@@ -17,11 +17,11 @@ function getEncryptionKey(): Buffer {
   return key;
 }
 
-export function encryptMediaSourceSecrets(secrets: MediaSourceSecrets): string {
+export function encryptMediaSourceValue(value: unknown): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", getEncryptionKey(), iv);
   const encrypted = Buffer.concat([
-    cipher.update(JSON.stringify(secrets), "utf8"),
+    cipher.update(JSON.stringify(value), "utf8"),
     cipher.final(),
   ]);
   const tag = cipher.getAuthTag();
@@ -34,7 +34,7 @@ export function encryptMediaSourceSecrets(secrets: MediaSourceSecrets): string {
   ].join(":");
 }
 
-export function decryptMediaSourceSecrets<T extends MediaSourceSecrets>(ciphertext: string): T {
+export function decryptMediaSourceValue<T>(ciphertext: string): T {
   const [version, encodedIv, encodedTag, encodedData, extra] = ciphertext.split(":");
   if (version !== "v1" || !encodedIv || !encodedTag || !encodedData || extra) {
     throw new Error("Unsupported or malformed media source secret.");
@@ -52,4 +52,12 @@ export function decryptMediaSourceSecrets<T extends MediaSourceSecrets>(cipherte
   ]).toString("utf8");
 
   return JSON.parse(cleartext) as T;
+}
+
+export function encryptMediaSourceSecrets(secrets: MediaSourceSecrets): string {
+  return encryptMediaSourceValue(secrets);
+}
+
+export function decryptMediaSourceSecrets<T extends MediaSourceSecrets>(ciphertext: string): T {
+  return decryptMediaSourceValue<T>(ciphertext);
 }
