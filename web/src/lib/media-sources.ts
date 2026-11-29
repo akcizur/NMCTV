@@ -1,4 +1,5 @@
 export type MediaProviderKey = "m3u" | "xtream";
+export type MediaSyncStatus = "pending" | "success" | "failed";
 
 export type MediaSourceSummary = {
   id: string;
@@ -6,6 +7,18 @@ export type MediaSourceSummary = {
   displayName: string;
   enabled: boolean;
   createdAt: string;
+  syncStatus: MediaSyncStatus;
+  lastSyncedAt: string | null;
+  lastSyncError: string | null;
+  channelCount: number;
+};
+
+export type MediaChannelSummary = {
+  id: string;
+  sourceId: string;
+  sourceName: string;
+  title: string;
+  groupTitle: string;
 };
 
 export type MediaSourceSecrets =
@@ -33,6 +46,10 @@ function requireHttpUrl(value: unknown, label: string): string {
 
   if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) {
     throw new Error(label + " must use HTTP or HTTPS.");
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error("Do not put credentials inside the URL.");
   }
 
   return parsed.toString();

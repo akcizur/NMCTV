@@ -12,6 +12,10 @@ type SourceRow = {
   display_name: string;
   enabled: boolean;
   created_at: Date;
+  last_sync_status: "pending" | "success" | "failed";
+  last_synced_at: Date | null;
+  last_sync_error: string | null;
+  channel_count: number;
 };
 
 function toSummary(row: SourceRow): MediaSourceSummary {
@@ -21,6 +25,10 @@ function toSummary(row: SourceRow): MediaSourceSummary {
     displayName: row.display_name,
     enabled: row.enabled,
     createdAt: new Date(row.created_at).toISOString(),
+    syncStatus: row.last_sync_status,
+    lastSyncedAt: row.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,
+    lastSyncError: row.last_sync_error,
+    channelCount: Number(row.channel_count),
   };
 }
 
@@ -77,7 +85,8 @@ export async function PATCH(request: Request, context: RouteContext) {
     "AND EXISTS (SELECT 1 FROM workspace_memberships AS membership " +
     "WHERE membership.workspace_id = source.workspace_id AND membership.user_id = $" + values.length +
     " AND membership.role IN ('owner', 'admin')) " +
-    "RETURNING source.id, source.provider_key, source.display_name, source.enabled, source.created_at",
+    "RETURNING source.id, source.provider_key, source.display_name, source.enabled, source.created_at, " +
+    "source.last_sync_status, source.last_synced_at, source.last_sync_error, source.channel_count",
     values,
   );
 

@@ -15,6 +15,10 @@ type SourceRow = {
   display_name: string;
   enabled: boolean;
   created_at: Date;
+  last_sync_status: "pending" | "success" | "failed";
+  last_synced_at: Date | null;
+  last_sync_error: string | null;
+  channel_count: number;
 };
 
 function toSummary(row: SourceRow): MediaSourceSummary {
@@ -24,6 +28,10 @@ function toSummary(row: SourceRow): MediaSourceSummary {
     displayName: row.display_name,
     enabled: row.enabled,
     createdAt: new Date(row.created_at).toISOString(),
+    syncStatus: row.last_sync_status,
+    lastSyncedAt: row.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,
+    lastSyncError: row.last_sync_error,
+    channelCount: Number(row.channel_count),
   };
 }
 
@@ -32,7 +40,8 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
   const result = await getDatabasePool().query<SourceRow>(
-    "SELECT DISTINCT source.id, source.provider_key, source.display_name, source.enabled, source.created_at " +
+    "SELECT DISTINCT source.id, source.provider_key, source.display_name, source.enabled, source.created_at, " +
+    "source.last_sync_status, source.last_synced_at, source.last_sync_error, source.channel_count " +
     "FROM media_sources AS source " +
     "JOIN workspace_memberships AS membership ON membership.workspace_id = source.workspace_id " +
     "WHERE membership.user_id = $1 " +
@@ -99,7 +108,8 @@ export async function POST(request: Request) {
     const inserted = await client.query<SourceRow>(
       "INSERT INTO media_sources (workspace_id, created_by, provider_key, display_name, config) " +
       "VALUES ($1, $2, $3, $4, $5::jsonb) " +
-      "RETURNING id, provider_key, display_name, enabled, created_at",
+      "RETURNING id, provider_key, display_name, enabled, created_at, last_sync_status, " +
+      "last_synced_at, last_sync_error, channel_count",
       [
         workspace.rows[0].id,
         user.id,
