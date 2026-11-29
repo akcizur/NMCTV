@@ -1275,10 +1275,13 @@ private struct NativeProfileSwitcherView: View {
 
             if let lockedProfile = model.lockedProfile {
                 Divider()
-                Text("Enter PIN for \(lockedProfile.name)")
+                Text(String.localizedStringWithFormat(
+                    NSLocalizedString("profile_pin_title", comment: "Profile PIN prompt"),
+                    lockedProfile.name
+                ))
                     .font(.subheadline.weight(.semibold))
 
-                SecureField("4-digit PIN", text: Binding(
+                SecureField(NSLocalizedString("profile_pin_placeholder", comment: "Profile PIN field placeholder"), text: Binding(
                     get: { model.pin },
                     set: model.updatePin
                 ))
@@ -1298,9 +1301,9 @@ private struct NativeProfileSwitcherView: View {
                 }
 
                 HStack {
-                    Button("Cancel", action: model.cancelUnlock)
+                    Button(NSLocalizedString("common_cancel", comment: "Cancel button"), action: model.cancelUnlock)
                     Spacer()
-                    Button("Unlock") {
+                    Button(NSLocalizedString("profile_unlock", comment: "Unlock profile button")) {
                         model.unlock(onComplete: dismiss.callAsFunction)
                     }
                     .disabled(model.pin.count != 4 || model.isSubmitting)
