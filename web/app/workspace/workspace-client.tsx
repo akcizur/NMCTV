@@ -10,6 +10,7 @@ import type {
   MediaCatalogueType,
   MediaChannelSummary,
   MediaGuideProgramme,
+  MediaSeriesSeasonSummary,
   MediaProviderKey,
   MediaSourceSummary,
 } from "@/src/lib/media-sources";
@@ -68,6 +69,12 @@ export default function WorkspaceClient({
   const [libraryLoadingMore, setLibraryLoadingMore] = useState(false);
   const [libraryError, setLibraryError] = useState("");
   const [libraryBusyId, setLibraryBusyId] = useState<string | null>(null);
+  const [selectedSeries, setSelectedSeries] = useState<MediaCatalogueItem | null>(null);
+  const [seriesSeasons, setSeriesSeasons] = useState<MediaSeriesSeasonSummary[]>([]);
+  const [seriesEpisodeTotal, setSeriesEpisodeTotal] = useState(0);
+  const [seriesLoading, setSeriesLoading] = useState(false);
+  const [seriesSyncing, setSeriesSyncing] = useState(false);
+  const [seriesError, setSeriesError] = useState("");
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [channelsLoadingMore, setChannelsLoadingMore] = useState(false);
   const [channelTotal, setChannelTotal] = useState(0);
@@ -89,6 +96,7 @@ export default function WorkspaceClient({
   const channelRequestVersion = useRef(0);
   const catalogueRequestVersion = useRef(0);
   const libraryRequestVersion = useRef(0);
+  const seriesRequestVersion = useRef(0);
   const { locale, t } = useI18n();
   const dateLocale = locale === "cs" ? "cs-CZ" : "en-GB";
   const sectionName = t(sectionKeys[section]);
@@ -563,6 +571,69 @@ export default function WorkspaceClient({
     }
   }
 
+
+  async function loadSeriesEpisodes(item: MediaCatalogueItem, forceSync = false) {
+    const requestVersion = ++seriesRequestVersion.current;
+    const endpoint = "/api/catalogue/" + encodeURIComponent(item.id) + "/episodes";
+    setSeriesLoading(true);
+    setSeriesError("");
+    try {
+      const response = await fetch(endpoint, { cache: "no-store" });
+      let result = await response.json() as {
+        seasons?: MediaSeriesSeasonSummary[];
+        total?: number;
+        syncStatus?: "pending" | "success" | "failed";
+        error?: string;
+      };
+      if (requestVersion !== seriesRequestVersion.current) return;
+      if (!response.ok) throw new Error(result.error || t("series.loadingError"));
+
+      const shouldImport = forceSync ||
+        (item.isAvailable && result.syncStatus !== "success");
+      if (shouldImport) {
+        setSeriesSyncing(true);
+        const syncResponse = await fetch(endpoint, { method: "POST" });
+        const syncResult = await syncResponse.json() as { error?: string };
+        if (requestVersion !== seriesRequestVersion.current) return;
+        if (!syncResponse.ok) throw new Error(syncResult.error || t("series.loadingError"));
+
+        const refreshed = await fetch(endpoint, { cache: "no-store" });
+        result = await refreshed.json() as typeof result;
+        if (requestVersion !== seriesRequestVersion.current) return;
+        if (!refreshed.ok) throw new Error(result.error || t("series.loadingError"));
+      }
+
+      setSeriesSeasons(result.seasons ?? []);
+      setSeriesEpisodeTotal(result.total ?? 0);
+    } catch (error) {
+      if (requestVersion === seriesRequestVersion.current) {
+        setSeriesError(localizeMessage(
+          error instanceof Error ? error.message : t("series.loadingError"),
+          locale,
+        ));
+      }
+    } finally {
+      if (requestVersion === seriesRequestVersion.current) {
+        setSeriesSyncing(false);
+        setSeriesLoading(false);
+      }
+    }
+  }
+
+  function closeSeries() {
+    seriesRequestVersion.current += 1;
+    setSelectedSeries(null);
+    setSeriesLoading(false);
+    setSeriesSyncing(false);
+  }
+
+  function openSeries(item: MediaCatalogueItem) {
+    setSelectedSeries(item);
+    setSeriesSeasons([]);
+    setSeriesEpisodeTotal(0);
+    void loadSeriesEpisodes(item);
+  }
+
   async function syncEpgSource(source: MediaSourceSummary) {
     setSourceError("");
     setSourceNotice("");
@@ -781,7 +852,80 @@ export default function WorkspaceClient({
             </div>
             <p className="source-description catalogue-hint">{t("catalogue.importHint")}</p>
             {catalogueError && <p className="auth-message" role="alert">{catalogueError}</p>}
-            {catalogueLoading ? (
+
+            {selectedSeries ? (
+              <section className="series-detail" aria-live="polite">
+                <div className="series-detail-heading">
+                  <div>
+                    <p className="eyebrow">{t("catalogue.seriesLabel")}</p>
+                    <h3>{selectedSeries.title}</h3>
+                    <p>{[selectedSeries.categoryName, selectedSeries.releaseYear, selectedSeries.sourceName].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <span className="muted-count">
+                    {t("series.episodeCount").replace("{count}", String(seriesEpisodeTotal))}
+                  </span>
+                </div>
+                <div className="series-detail-toolbar">
+                  <button
+                    className="pill-button pill-button-quiet source-action"
+                    type="button"
+                    onClick={closeSeries}
+                  >
+                    {t("series.backToSeries")}
+                  </button>
+                  <button
+                    className="pill-button pill-button-light source-action"
+                    type="button"
+                    disabled={seriesLoading || !selectedSeries.isAvailable}
+                    onClick={() => void loadSeriesEpisodes(selectedSeries, true)}
+                  >
+                    {seriesLoading || seriesSyncing ? t("series.loadingEpisodes") : t("series.refreshEpisodes")}
+                  </button>
+                </div>
+                {seriesError && <p className="auth-message" role="alert">{seriesError}</p>}
+                {seriesLoading && (
+                  <p className="source-empty">{seriesSyncing ? t("series.loadingEpisodes") : t("catalogue.loading")}</p>
+                )}
+                {!seriesLoading && seriesSeasons.length === 0 && (
+                  <div className="catalogue-empty series-empty">
+                    <h3>{t("series.emptyEpisodes")}</h3>
+                  </div>
+                )}
+                {!seriesLoading && seriesSeasons.map((season) => (
+                  <section className="series-season" key={season.seasonNumber}>
+                    <div className="series-season-heading">
+                      <h4>
+                        {/^[Ss]eason \d+$/.test(season.name)
+                          ? t("series.season").replace("{number}", String(season.seasonNumber))
+                          : season.name === "Specials" ? t("series.specials") : season.name}
+                      </h4>
+                      <span>{t("series.episodeCount").replace("{count}", String(season.episodes.length))}</span>
+                    </div>
+                    <div className="series-episode-list">
+                      {season.episodes.map((episode) => (
+                        <article className="series-episode-row" key={episode.id}>
+                          <span className="series-episode-number">
+                            S{String(episode.seasonNumber).padStart(2, "0")} · E{String(episode.episodeNumber).padStart(2, "0")}
+                          </span>
+                          <div className="series-episode-copy">
+                            <strong>{episode.title}</strong>
+                            <small>
+                              {[
+                                episode.durationSeconds === null ? null : String(Math.floor(episode.durationSeconds / 60)) + " min",
+                                episode.rating === null ? null : "★ " + episode.rating,
+                              ].filter(Boolean).join(" · ")}
+                            </small>
+                            {episode.overview && <p>{episode.overview}</p>}
+                          </div>
+                          {!episode.isAvailable && <span className="destination-state">{t("catalogue.unavailable")}</span>}
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </section>
+            ) : catalogueLoading ? (
+
               <p className="source-empty">{t("catalogue.loading")}</p>
             ) : catalogueItems.length === 0 ? (
               <div className="catalogue-empty">
@@ -810,6 +954,15 @@ export default function WorkspaceClient({
                       {item.overview && <p>{item.overview}</p>}
                     </div>
                     <div className="media-row-actions">
+                      {item.mediaType === "series" && (
+                        <button
+                          className="pill-button pill-button-quiet source-action"
+                          onClick={() => openSeries(item)}
+                          type="button"
+                        >
+                          {t("series.episodes")}
+                        </button>
+                      )}
                       {item.inLibrary ? (
                         <button className="pill-button pill-button-quiet source-action" disabled={libraryBusyId === item.id} onClick={() => void removeFromLibrary(item, false)} type="button">
                           {t("catalogue.remove")}

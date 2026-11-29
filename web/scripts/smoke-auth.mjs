@@ -98,6 +98,8 @@ try {
   assert.equal(guestCatalogue.status, 401, "The media catalogue must require authentication.");
   const guestLibrary = await fetch(baseUrl + "/api/library");
   assert.equal(guestLibrary.status, 401, "The personal library must require authentication.");
+  const guestEpisodes = await fetch(baseUrl + "/api/catalogue/00000000-0000-4000-8000-000000000001/episodes");
+  assert.equal(guestEpisodes.status, 401, "Series episodes must require authentication.");
 
   const email = "ci-" + randomUUID() + "@example.test";
   const password = "NMCTV-CI-Strong-Password-2026!";
@@ -290,6 +292,71 @@ try {
   assert.equal(seriesCatalogue.status, 200);
   assert.equal((await seriesCatalogue.json()).total, 0);
 
+  const xtreamSeries = await database.query(
+    "INSERT INTO media_items " +
+    "(source_id, provider_key, external_id, media_type, title, metadata, category_name, poster_url, overview, release_year, rating, is_available, last_seen_at) " +
+    "VALUES ($1, 'xtream', '901', 'series', $2, '{}'::jsonb, $3, $4, $5, 2022, 8.2, true, now()) RETURNING id",
+    [
+      xtreamBody.source.id,
+      "CI Catalogue Series",
+      "Drama",
+      "https://cdn.example.test/ci-series.jpg",
+      "Catalogue series synopsis",
+    ],
+  );
+  const xtreamSeriesId = xtreamSeries.rows[0].id;
+  const xtreamEpisode = await database.query(
+    "INSERT INTO media_items " +
+    "(source_id, provider_key, external_id, media_type, title, metadata, poster_url, overview, rating, " +
+    "parent_media_item_id, season_number, episode_number, season_name, duration_seconds, is_available, last_seen_at) " +
+    "VALUES ($1, 'xtream', '1201', 'episode', $2, '{}'::jsonb, $3, $4, 8.1, $5, 1, 1, $6, 2700, true, now()) RETURNING id",
+    [
+      xtreamBody.source.id,
+      "CI Pilot",
+      "https://cdn.example.test/ci-episode.jpg",
+      "Pilot episode synopsis",
+      xtreamSeriesId,
+      "Season One",
+    ],
+  );
+  const xtreamEpisodeId = xtreamEpisode.rows[0].id;
+  await database.query(
+    "INSERT INTO media_item_secrets (media_item_id, ciphertext) VALUES ($1, $2)",
+    [xtreamEpisodeId, "CI_PRIVATE_EPISODE_CIPHERTEXT"],
+  );
+
+  const episodeGuestDetail = await fetch(
+    baseUrl + "/api/catalogue/" + xtreamSeriesId + "/episodes",
+  );
+  assert.equal(episodeGuestDetail.status, 401, "Series episode details must require authentication.");
+  const seriesEpisodesResponse = await fetch(
+    baseUrl + "/api/catalogue/" + xtreamSeriesId + "/episodes",
+    { headers: { cookie: firstCookie } },
+  );
+  assert.equal(seriesEpisodesResponse.status, 200);
+  const seriesEpisodesBody = await seriesEpisodesResponse.json();
+  assert.equal(seriesEpisodesBody.series.title, "CI Catalogue Series");
+  assert.equal(seriesEpisodesBody.total, 1);
+  assert.equal(seriesEpisodesBody.seasons.length, 1);
+  assert.equal(seriesEpisodesBody.seasons[0].name, "Season One");
+  assert.equal(seriesEpisodesBody.seasons[0].episodes[0].title, "CI Pilot");
+  assert.equal(seriesEpisodesBody.seasons[0].episodes[0].episodeNumber, 1);
+  assert.equal(seriesEpisodesBody.seasons[0].episodes[0].durationSeconds, 2700);
+  assert.equal(seriesEpisodesBody.seasons[0].episodes[0].isAvailable, true);
+  assert.ok(!JSON.stringify(seriesEpisodesBody).includes("CI_PRIVATE_EPISODE_CIPHERTEXT"));
+  assert.ok(!JSON.stringify(seriesEpisodesBody).includes(xtreamMarker), "Episode responses must not expose provider credentials.");
+
+  await database.query(
+    "UPDATE media_items SET episodes_last_sync_started_at = now() WHERE id = $1",
+    [xtreamSeriesId],
+  );
+  const throttledEpisodeImport = await postJson(
+    "/api/catalogue/" + xtreamSeriesId + "/episodes",
+    {},
+    firstCookie,
+  );
+  assert.equal(throttledEpisodeImport.status, 429, "Repeated episode imports must be throttled.");
+
   const addToLibrary = await postJson("/api/library", { mediaItemId: xtreamMovieId }, firstCookie);
   assert.equal(addToLibrary.status, 201);
   const addDuplicateToLibrary = await postJson("/api/library", { mediaItemId: xtreamMovieId }, firstCookie);
@@ -373,6 +440,11 @@ try {
     [xtreamMovieId],
   );
   assert.equal(removedItemSecrets.rows.length, 0, "Removing a source must cascade-delete encrypted item stream data.");
+  const removedEpisodeSecrets = await database.query(
+    "SELECT 1 FROM media_item_secrets WHERE media_item_id = $1",
+    [xtreamEpisodeId],
+  );
+  assert.equal(removedEpisodeSecrets.rows.length, 0, "Removing a source must cascade-delete encrypted episode stream data.");
 
 
   const duplicate = await postJson("/api/auth/register", { email, password });

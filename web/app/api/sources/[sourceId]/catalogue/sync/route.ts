@@ -111,9 +111,22 @@ async function storeCatalogue(
     }
 
     await client.query(
+      "UPDATE media_items AS episode SET is_available = false, updated_at = now() " +
+      "FROM media_items AS series WHERE episode.parent_media_item_id = series.id " +
+      "AND episode.media_type = 'episode' AND series.source_id = $1 " +
+      "AND series.media_type = 'series' AND series.is_available = false",
+      [sourceId],
+    );
+    await client.query(
       "DELETE FROM media_item_secrets AS secret USING media_items AS item " +
       "WHERE secret.media_item_id = item.id AND item.source_id = $1 " +
       "AND item.media_type = 'movie' AND item.is_available = false",
+      [sourceId],
+    );
+    await client.query(
+      "DELETE FROM media_item_secrets AS secret USING media_items AS item " +
+      "WHERE secret.media_item_id = item.id AND item.source_id = $1 " +
+      "AND item.media_type = 'episode' AND item.is_available = false",
       [sourceId],
     );
 
