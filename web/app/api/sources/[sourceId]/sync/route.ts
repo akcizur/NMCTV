@@ -64,6 +64,7 @@ async function importChannels(sourceId: string, actorUserId: string, channels: P
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [sourceId]);
     await client.query("DELETE FROM media_source_channels WHERE source_id = $1", [sourceId]);
+    await client.query("DELETE FROM media_source_programmes WHERE source_id = $1", [sourceId]);
 
     const batchSize = 100;
     for (let offset = 0; offset < channels.length; offset += batchSize) {
@@ -92,7 +93,8 @@ async function importChannels(sourceId: string, actorUserId: string, channels: P
 
     const updated = await client.query<SourceStatusRow>(
       "UPDATE media_sources SET last_sync_status = 'success', last_synced_at = now(), " +
-      "last_sync_error = NULL, channel_count = $2, updated_at = now() " +
+      "last_sync_error = NULL, channel_count = $2, epg_last_sync_status = 'pending', " +
+      "epg_last_synced_at = NULL, epg_last_sync_error = NULL, programme_count = 0, updated_at = now() " +
       "WHERE id = $1 " +
       "RETURNING id, provider_key, display_name, enabled, created_at, last_sync_status, " +
       "last_synced_at, last_sync_error, channel_count",
