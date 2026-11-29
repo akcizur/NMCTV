@@ -15,7 +15,7 @@ const dictionaryMatch = /en:\s*\{([\s\S]*?)\n\s*\},\s*cs:\s*\{([\s\S]*?)\n\s*\}\
 assert.ok(dictionaryMatch, "Both language dictionaries must exist.");
 
 function dictionaryKeys(block) {
-  return new Set([...block.matchAll(/^\s*"([^"]+)":/gm)].map((match) => match[1]));
+  return new Set([...block.matchAll(/"([^"]+)":/gm)].map((match) => match[1]));
 }
 const enKeys = dictionaryKeys(dictionaryMatch[1]);
 const csKeys = dictionaryKeys(dictionaryMatch[2]);
