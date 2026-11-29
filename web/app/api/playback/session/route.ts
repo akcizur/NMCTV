@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { detectMediaStreamType } from "@/src/lib/stream-type";
+import { detectMediaStreamType, needsMediaStreamTypeProbe } from "@/src/lib/stream-type";
+import { fetchProviderStream } from "@/src/lib/provider-fetch";
 import { getCurrentUser, isSameOriginRequest } from "@/src/lib/auth";
 import { decryptMediaSourceValue } from "@/src/lib/source-secrets";
 import {
@@ -72,7 +73,19 @@ export async function POST(request: Request) {
       title: resource.title,
       mediaType: resource.mediaType,
       durationSeconds: resource.durationSeconds,
-      streamType: detectMediaStreamType(url),
+      streamType: await (async () => {
+        if (!needsMediaStreamTypeProbe(url)) return detectMediaStreamType(url);
+        const probe = await fetchProviderStream(url, { range: "bytes=0-0" });
+        try {
+          const contentType = probe.response.headers["content-type"];
+          return detectMediaStreamType(
+            url,
+            Array.isArray(contentType) ? contentType[0] : contentType,
+          );
+        } finally {
+          probe.response.destroy();
+        }
+      })(),
       playbackUrl: getPlaybackProxyUrl(token),
       expiresAt: new Date(expiresAt).toISOString(),
     }, { headers: { "Cache-Control": "no-store" } });
