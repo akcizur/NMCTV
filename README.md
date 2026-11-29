@@ -38,7 +38,13 @@ Xtream movie/series catalogue import, season and episode details, a shared HLS /
 MPEG-TS / file player, a personal watchlist and per-user Continue Watching progress.
 Billing, DRM playback and a public hosted SaaS service remain future work.
 
-## Public project website\n\nThe public information and promotional site is published at https://akcizur.github.io/NMCTV/. It contains the landing page, project links, bilingual documentation and project background. GitHub Actions automatically deploys the contents of `site/` after changes are merged to `main`; the Pages site does not host the SaaS backend or media streams.\n\n## Repository layout\n
+## Public project website
+
+The public information and promotional site is published at https://akcizur.github.io/NMCTV/. It contains the landing page, project links, bilingual documentation and project background. GitHub Actions automatically deploys the contents of `site/` after changes are merged to `main`; the Pages site does not host the SaaS backend or media streams.
+
+## Repository layout
+
+- site/ — static GitHub Pages landing page, links, documentation and about pages (EN/CZ).
 - web/ — Next.js, React and TypeScript SaaS application, API routes,
   PostgreSQL schema, Dockerfile and web development guide.
 - compose.yaml — local web + PostgreSQL stack.
