@@ -37,20 +37,20 @@ v [web/README.md](web/README.md) a [českém webovém průvodci](web/README.cs.m
 
 NMCTV obsahuje registraci a přihlášení e-mailem a heslem, bezpečné session
 cookies, šifrovanou správu M3U/Xtream zdrojů, synchronizaci kanálů, XMLTV
-televizní program, import Xtream katalogu filmů a seriálů a osobní knihovnu.
-Přehrávání videa, detaily epizod seriálů, fakturace a veřejné produkční
-nasazení zatím nejsou hotové.
+televizní program, import Xtream katalogu včetně řad a epizod, společný
+přehrávač HLS / MPEG-TS / souborů, osobní seznam titulů a průběh sledování
+s pokračováním. Fakturace, DRM přehrávání a veřejná hostovaná SaaS služba
+zůstávají budoucími částmi projektu.
 
-## Struktura repozitáře
-
-- `web/` — SaaS aplikace v Next.js, Reactu a TypeScriptu, API, PostgreSQL schéma,
+## Veřejný web projektu\n\nInformační a propagační web je publikován na https://akcizur.github.io/NMCTV/. Obsahuje úvodní stránku, odkazy na projekt, dokumentaci v češtině a angličtině a informace o projektu. GitHub Actions automaticky publikuje obsah složky `site/` po změnách sloučených do `main`; GitHub Pages nehostuje SaaS backend ani mediální streamy.\n\n## Struktura repozitáře\n
+- `site/` — statická landing page, odkazy, dokumentace a stránka O projektu pro GitHub Pages (EN/CZ).\n- `web/` — SaaS aplikace v Next.js, Reactu a TypeScriptu, API, PostgreSQL schéma,
   Dockerfile a dokumentace webové aplikace.
 - `compose.yaml` — lokální stack webu a PostgreSQL.
 - `composeApp/src/commonMain/kotlin/com/akcizur/nmctv/` — oddělený NMCTV
   Kotlin/Compose balíček.
 - `composeApp/`, `androidApp/`, `iosApp/` — zachované zdrojové soubory
   Kotlin Multiplatform a nativních aplikací.
-- `.github/workflows/` — CI workflow pro web a nativní aplikace.
+- `.github/workflows/` — CI pro web a nativní aplikace i automatické nasazení GitHub Pages.
 
 ## Nativní klienti
 
