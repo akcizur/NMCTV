@@ -453,7 +453,7 @@ try {
       "CI Playback Live",
       "Live",
       "ci.playback",
-      encryptPlaybackSecret({ url: "https://cdn.example.test/live/index.m3u8?auth=CI_LIVE_STREAM_SECRET" }),
+      encryptPlaybackSecret({ url: "https://cdn.example.test/live/channel.ts?auth=CI_LIVE_STREAM_SECRET" }),
     ],
   );
   const channelPlaybackSession = await postJson(
@@ -464,9 +464,46 @@ try {
   assert.equal(channelPlaybackSession.status, 200);
   const channelPlaybackBody = await channelPlaybackSession.json();
   assert.equal(channelPlaybackBody.title, "CI Playback Live");
-  assert.equal(channelPlaybackBody.streamType, "hls");
+  assert.equal(channelPlaybackBody.streamType, "mpegts");
   assert.ok(!JSON.stringify(channelPlaybackBody).includes("CI_LIVE_STREAM_SECRET"));
   assert.ok(!JSON.stringify(channelPlaybackBody).includes("cdn.example.test"));
+
+  const outsiderRegistration = await postJson("/api/auth/register", {
+    displayName: "CI Outsider",
+    email: "ci-outsider-" + randomUUID() + "@example.test",
+    password: "NMCTV-CI-Strong-Password-2026!",
+  });
+  assert.equal(outsiderRegistration.status, 201);
+  const outsiderCookie = sessionCookie(outsiderRegistration);
+  const outsiderSession = await postJson(
+    "/api/playback/session",
+    { kind: "media", id: xtreamMovieId },
+    outsiderCookie,
+  );
+  assert.equal(outsiderSession.status, 404, "Workspace members from another account must not obtain playback sessions.");
+  const outsiderStream = await fetch(baseUrl + channelPlaybackBody.playbackUrl, {
+    headers: { cookie: outsiderCookie },
+  });
+  assert.equal(outsiderStream.status, 401, "Playback tokens must be bound to the creating user.");
+
+  const pausePlaybackSource = await requestJson(
+    "/api/sources/" + xtreamBody.source.id,
+    "PATCH",
+    { enabled: false },
+    firstCookie,
+  );
+  assert.equal(pausePlaybackSource.status, 200);
+  const revokedStream = await fetch(baseUrl + channelPlaybackBody.playbackUrl, {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(revokedStream.status, 403, "Disabling a source must revoke already-issued playback tokens.");
+  const resumePlaybackSource = await requestJson(
+    "/api/sources/" + xtreamBody.source.id,
+    "PATCH",
+    { enabled: true },
+    firstCookie,
+  );
+  assert.equal(resumePlaybackSource.status, 200);
 
   const addToLibrary = await postJson("/api/library", { mediaItemId: xtreamMovieId }, firstCookie);
   assert.equal(addToLibrary.status, 201);
