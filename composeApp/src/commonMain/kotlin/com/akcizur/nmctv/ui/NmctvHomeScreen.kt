@@ -17,6 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.akcizur.nmctv.config.NmctvConfig
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.nmctv_home_tagline
+import nuvio.composeapp.generated.resources.nmctv_home_welcome
+import nuvio.composeapp.generated.resources.nmctv_home_description
+import nuvio.composeapp.generated.resources.nmctv_home_multiplatform
+import nuvio.composeapp.generated.resources.nmctv_home_platforms
+import nuvio.composeapp.generated.resources.nmctv_home_version
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun NmctvHomeScreen(modifier: Modifier = Modifier) {
@@ -37,7 +45,7 @@ fun NmctvHomeScreen(modifier: Modifier = Modifier) {
                 color = colors.onBackground,
             )
             Text(
-                text = "Your media experience, extended.",
+                text = stringResource(Res.string.nmctv_home_tagline),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.onSurfaceVariant,
             )
@@ -53,12 +61,12 @@ fun NmctvHomeScreen(modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Welcome to NMCTV",
+                    text = stringResource(Res.string.nmctv_home_welcome),
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.onSurface,
                 )
                 Text(
-                    text = "This is the NMCTV extension space, built on the Nuvio multiplatform foundation. Platform-specific features and integrations can be developed here without mixing them into upstream packages.",
+                    text = stringResource(Res.string.nmctv_home_description),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                 )
@@ -67,12 +75,12 @@ fun NmctvHomeScreen(modifier: Modifier = Modifier) {
 
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(
-                text = "Multiplatform foundation",
+                text = stringResource(Res.string.nmctv_home_multiplatform),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.onSurface,
             )
             Text(
-                text = "Android · iOS · Windows · macOS · Linux",
+                text = stringResource(Res.string.nmctv_home_platforms),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
             )
@@ -80,7 +88,7 @@ fun NmctvHomeScreen(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = "Version \${NmctvConfig.VERSION}",
+            text = stringResource(Res.string.nmctv_home_version, NmctvConfig.VERSION),
             style = MaterialTheme.typography.labelMedium,
             color = colors.onSurfaceVariant,
         )
