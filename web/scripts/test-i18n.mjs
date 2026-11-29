@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+const root = process.cwd();
+const read = (path) => readFile(resolve(root, path), "utf8");
+
+const dictionarySource = await read("src/lib/i18n.tsx");
+const enStart = dictionarySource.indexOf("  en: {");
+const csStart = dictionarySource.indexOf("  cs: {");
+const dictionaryEnd = dictionarySource.indexOf("\n};\n\ntype LocaleContextValue", csStart);
+assert.ok(enStart >= 0 && csStart > enStart && dictionaryEnd > csStart, "Both locale dictionaries must exist.");
+
+const enBlock = dictionarySource.slice(enStart, csStart);
+const csBlock = dictionarySource.slice(csStart, dictionaryEnd);
+
+function keys(block) {
+  return [...block.matchAll(/^\s*"([^"]+)":/gm)].map((match) => match[1]);
+}
+
+const enKeys = keys(enBlock);
+const csKeys = keys(csBlock);
+assert.equal(new Set(enKeys).size, enKeys.length, "English dictionary contains duplicate keys.");
+assert.equal(new Set(csKeys).size, csKeys.length, "Czech dictionary contains duplicate keys.");
+
+const enSet = new Set(enKeys);
+const csSet = new Set(csKeys);
+assert.deepEqual(
+  [...enSet].filter((key) => !csSet.has(key)),
+  [],
+  "Czech dictionary is missing English keys.",
+);
+assert.deepEqual(
+  [...csSet].filter((key) => !enSet.has(key)),
+  [],
+  "English dictionary is missing Czech keys.",
+);
+
+const uiFiles = [
+  "app/page.tsx",
+  "app/login/auth-form.tsx",
+  "app/workspace/workspace-client.tsx",
+];
+const referenced = new Set();
+for (const path of uiFiles) {
+  const source = await read(path);
+  for (const match of source.matchAll(/\bt\("([^"]+)"\)/g)) {
+    if (match[1] !== "<br>") referenced.add(match[1]);
+  }
+}
+const missing = [...referenced].filter((key) => !enSet.has(key));
+assert.deepEqual(missing, [], "UI references missing translation keys.");
+
+const workspaceSource = await read("app/workspace/workspace-client.tsx");
+const sectionKeysBlock = workspaceSource.match(/const sectionKeys[\s\S]*?\n};/i)?.[0] ?? "";
+for (const match of sectionKeysBlock.matchAll(/:\s*"([^"]+)"/g)) {
+  assert.ok(enSet.has(match[1]), "Missing section translation: " + match[1]);
+}
+
+const layout = await read("app/layout.tsx");
+assert.match(layout, /<html lang=\{locale\}>/, "Document language must follow the selected locale.");
+assert.match(layout, /LocaleProvider initialLocale=\{locale\}/, "The selected locale must be provided to the app.");
+assert.match(dictionarySource, /nmctv_locale=/, "The language preference must persist in a cookie.");
+assert.match(dictionarySource, /aria-pressed=\{locale === "en"\}/, "The active language must be announced to assistive technology.");
+
+process.stdout.write(
+  "NMCTV locale tests passed: " + enKeys.length + " matching English/Czech keys and " +
+  referenced.size + " UI references.\n",
+);
