@@ -159,6 +159,12 @@ export default function MediaPlayer({
         durationSeconds > 86_400
       ) return Promise.resolve();
       if (
+        force &&
+        !saveQueueRunning &&
+        !pendingSaveJob &&
+        Math.abs(positionSeconds - lastSavedPositionSeconds) < 1
+      ) return Promise.resolve();
+      if (
         !force &&
         Math.abs(positionSeconds - lastSavedPositionSeconds) < PROGRESS_SAVE_INTERVAL_SECONDS
       ) return Promise.resolve();
