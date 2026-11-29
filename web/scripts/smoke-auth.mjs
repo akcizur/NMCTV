@@ -12,9 +12,10 @@ const database = new Pool({
 
 const server = spawn(
   process.execPath,
-  ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", port],
+  [".next/standalone/server.js"],
   {
-    env: { ...process.env, NODE_ENV: "production", PORT: port },
+    cwd: process.cwd(),
+    env: { ...process.env, NODE_ENV: "production", PORT: port, HOSTNAME: "127.0.0.1" },
     stdio: ["ignore", "pipe", "pipe"],
   },
 );
@@ -181,7 +182,11 @@ try {
     headers: { cookie: firstCookie },
   });
   const listed = await sourceList.json();
-  assert.equal(listed.sources.length, 2);
+  assert.equal(listed.sources.length, 3);
+  const failedSourceSummary = listed.sources.find((source) => source.id === blockedSource.source.id);
+  assert.equal(failedSourceSummary.syncStatus, "failed");
+  assert.equal(failedSourceSummary.channelCount, 0);
+  assert.ok(!JSON.stringify(listed).includes("127.0.0.1"));
   assert.ok(!JSON.stringify(listed).includes(m3uMarker));
   assert.ok(!JSON.stringify(listed).includes(xtreamMarker));
 
