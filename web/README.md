@@ -26,16 +26,23 @@ npm run dev
 The `/api/health` route checks the web process. The `/api/ready` route also checks
 the PostgreSQL connection and returns HTTP 503 when the database is not ready.
 
+Database migrations are versioned in `database/migrations` and are applied
+automatically before the Docker web process starts. For local development, run
+`npm run db:migrate` after setting `DATABASE_URL` in your shell.
+
 ## Included foundation
 
-- Responsive marketing entry and interactive workspace shell
+- Responsive marketing entry, account registration and sign-in, and protected workspace shell
+- Hashed password storage, HTTP-only database-backed sessions and database-backed auth throttling
 - Next.js App Router and server API routes
 - PostgreSQL schema for accounts, workspaces, media sources, libraries,
   watch progress, subscriptions and audit events
 - Dockerfile and root Docker Compose configuration
-- TypeScript check and production build workflow
+- TypeScript check, PostgreSQL migration check and production build workflow
 
-Authentication, provider-specific media integrations and billing are not claimed
-as complete. They must be implemented and tested before the platform is exposed
-to real user data or paid subscriptions. Provider secrets must never be committed
-to Git; configure them as deployment environment variables.
+Email/password registration and sign-in plus server-side session checks are implemented.
+Email verification, password recovery, MFA, OAuth, provider-specific media integrations
+and billing are not yet implemented. Do not treat the current auth layer as production-
+ready until verification, recovery and deployment-specific abuse protection are added.
+Provider secrets must never be committed to Git; configure them as deployment environment
+variables.

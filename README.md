@@ -23,7 +23,9 @@ For frontend-only development:
     npm install
     npm run dev
 
-More details are in web/README.md.
+More details are in web/README.md. The web foundation now includes email/password
+registration, sign-in, secure session cookies and a protected workspace; email
+verification and account recovery remain future work.
 
 ## Repository layout
 
