@@ -11,7 +11,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.mjs",
-    "test:media": "node --experimental-strip-types scripts/test-playlist.mjs"
+    "test:media": "node --experimental-strip-types scripts/test-playlist.mjs",
+    "test:i18n": "node scripts/test-i18n.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
