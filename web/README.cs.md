@@ -82,7 +82,7 @@ samostatný klíč a zahrňte jej do zabezpečeného zálohování i plánu rota
 - TypeScript kontrola, parserové a adresní testy, kontrola migrací, produkční build a autentizační/API smoke test
 - Kontrola shody EN/CZ překladových klíčů a formátovacích parametrů webu i nativních Compose zdrojů
 
-Společný přehrávač aktuálně podporuje přímé přehrávání HLS, MPEG-TS/FLV a běžných videosouborů. DRM chráněné streamy,
+Společný přehrávač aktuálně podporuje přímé přehrávání HLS, MPEG-TS/FLV a běžných videosouborů. Streamovací route vyžaduje dlouho běžící Node.js runtime používaný v Docker Compose; serverless funkce s omezenou délkou běhu nejsou podporovaným produkčním prostředím pro dlouhé filmy. Použijte trvalý Node.js/kontejnerový hosting nebo samostatnou mediální gateway. DRM chráněné streamy,
 průběh sledování a pokračování, výběr titulků, ověření e-mailu, obnova hesla,
 MFA, OAuth, fakturace a veřejné produkční nasazení zatím nejsou implementovány.
 Import katalogu aktuálně podporuje Xtream zdroje; M3U zůstává podporováno
