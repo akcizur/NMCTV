@@ -76,12 +76,14 @@ also localised in English and Czech.
 - On-demand Xtream season and episode import, grouped episode metadata and per-series sync status
 - Source-scoped catalogue records, encrypted movie and episode stream addresses, and a personal watchlist
 - Catalogue, library and episode APIs return metadata only; encrypted playback addresses stay server-side
+- Shared web player for HLS, MPEG-TS, FLV and regular video files with encrypted user-bound sessions
+- Same-origin streaming proxy with HTTP Range support, HLS segment/key/variant rewriting and per-request workspace/source authorisation
 - PostgreSQL schema, checksum-tracked migrations and Docker Compose
 - TypeScript check, parser/address tests, PostgreSQL migration check,
   production build and authentication/API smoke tests
 
-The season and episode browser is metadata-only. Shared video playback, live TV playback,
-watch progress/resume, email verification, password recovery, MFA, OAuth, billing and
+The shared player currently covers direct playback for HLS, MPEG-TS/FLV and regular media files. The streaming route requires the long-running Node.js runtime used by Docker Compose; bounded-duration serverless functions are not a supported production host for long-form playback. Use a persistent Node.js/container deployment or a dedicated media gateway. DRM-protected streams,
+watch progress/resume, subtitle selection, email verification, password recovery, MFA, OAuth, billing and
 a public production deployment are not yet implemented.
 Catalogue import currently supports Xtream sources; M3U remains supported for live
 channels and XMLTV. XMLTV import currently supports plain XML responses (not gzipped

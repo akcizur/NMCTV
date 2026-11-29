@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { Pool } from "pg";
 
@@ -70,6 +70,24 @@ async function postJson(path, payload, cookie) {
   return requestJson(path, "POST", payload, cookie);
 }
 
+
+function encryptPlaybackSecret(value) {
+  const key = Buffer.from(process.env.NMCTV_SECRETS_KEY || "", "base64");
+  assert.equal(key.length, 32, "Playback smoke tests require the configured 32-byte encryption key.");
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(JSON.stringify(value), "utf8"),
+    cipher.final(),
+  ]);
+  return [
+    "v1",
+    iv.toString("base64url"),
+    cipher.getAuthTag().toString("base64url"),
+    encrypted.toString("base64url"),
+  ].join(":");
+}
+
 async function assertCiphertext(sourceId, marker) {
   const result = await database.query(
     "SELECT ciphertext FROM media_source_secrets WHERE media_source_id = $1",
@@ -100,6 +118,10 @@ try {
   assert.equal(guestLibrary.status, 401, "The personal library must require authentication.");
   const guestEpisodes = await fetch(baseUrl + "/api/catalogue/00000000-0000-4000-8000-000000000001/episodes");
   assert.equal(guestEpisodes.status, 401, "Series episodes must require authentication.");
+  const guestPlaybackSession = await postJson("/api/playback/session", { kind: "media", id: "00000000-0000-4000-8000-000000000001" });
+  assert.equal(guestPlaybackSession.status, 401, "Playback sessions must require authentication.");
+  const guestPlaybackStream = await fetch(baseUrl + "/api/playback/stream?token=invalid");
+  assert.equal(guestPlaybackStream.status, 401, "Playback streams must require authentication.");
 
   const email = "ci-" + randomUUID() + "@example.test";
   const password = "NMCTV-CI-Strong-Password-2026!";
@@ -263,7 +285,7 @@ try {
   const xtreamMovieId = xtreamMovie.rows[0].id;
   await database.query(
     "INSERT INTO media_item_secrets (media_item_id, ciphertext) VALUES ($1, $2)",
-    [xtreamMovieId, "CI_PRIVATE_STREAM_CIPHERTEXT"],
+    [xtreamMovieId, encryptPlaybackSecret({ url: "https://cdn.example.test/video.m3u8?auth=CI_MOVIE_STREAM_SECRET" })],
   );
 
   const catalogueResponse = await fetch(baseUrl + "/api/catalogue?type=movie&limit=10", {
@@ -322,7 +344,7 @@ try {
   const xtreamEpisodeId = xtreamEpisode.rows[0].id;
   await database.query(
     "INSERT INTO media_item_secrets (media_item_id, ciphertext) VALUES ($1, $2)",
-    [xtreamEpisodeId, "CI_PRIVATE_EPISODE_CIPHERTEXT"],
+    [xtreamEpisodeId, encryptPlaybackSecret({ url: "https://cdn.example.test/episode.mp4?auth=CI_EPISODE_STREAM_SECRET" })],
   );
 
   const episodeGuestDetail = await fetch(
@@ -356,6 +378,140 @@ try {
     firstCookie,
   );
   assert.equal(throttledEpisodeImport.status, 429, "Repeated episode imports must be throttled.");
+
+
+  const disabledChannel = await database.query(
+    "SELECT id FROM media_source_channels WHERE source_id = $1 LIMIT 1",
+    [m3uBody.source.id],
+  );
+  assert.equal(disabledChannel.rows.length, 1);
+  const disabledChannelSession = await postJson(
+    "/api/playback/session",
+    { kind: "channel", id: disabledChannel.rows[0].id },
+    firstCookie,
+  );
+  assert.equal(disabledChannelSession.status, 404, "Disabled providers must not issue playback sessions.");
+
+  const guestInvalidPlayback = await postJson(
+    "/api/playback/session",
+    { kind: "invalid", id: xtreamMovieId },
+    firstCookie,
+  );
+  assert.equal(guestInvalidPlayback.status, 400, "Invalid playback resource types must be rejected.");
+
+  const moviePlaybackSession = await postJson(
+    "/api/playback/session",
+    { kind: "media", id: xtreamMovieId },
+    firstCookie,
+  );
+  assert.equal(moviePlaybackSession.status, 200);
+  const moviePlaybackBody = await moviePlaybackSession.json();
+  assert.equal(moviePlaybackBody.title, "CI Catalogue Movie");
+  assert.equal(moviePlaybackBody.streamType, "hls");
+  assert.match(moviePlaybackBody.playbackUrl, /^\/api\/playback\/stream\?token=/);
+  assert.ok(!JSON.stringify(moviePlaybackBody).includes("cdn.example.test"));
+  assert.ok(!JSON.stringify(moviePlaybackBody).includes("CI_MOVIE_STREAM_SECRET"));
+  assert.ok(!JSON.stringify(moviePlaybackBody).includes("xtream-ci-password-marker"));
+
+  const guestMovieStream = await fetch(baseUrl + moviePlaybackBody.playbackUrl);
+  assert.equal(guestMovieStream.status, 401, "Opaque playback tokens must still require the matching authenticated user.");
+  const tamperedPlaybackUrl = new URL(moviePlaybackBody.playbackUrl, baseUrl);
+  const originalToken = tamperedPlaybackUrl.searchParams.get("token") || "";
+  assert.ok(originalToken.length > 12);
+  const replacementChar = originalToken[4] === "A" ? "B" : "A";
+  tamperedPlaybackUrl.searchParams.set(
+    "token",
+    originalToken.slice(0, 4) + replacementChar + originalToken.slice(5),
+  );
+  const tamperedMovieStream = await fetch(tamperedPlaybackUrl, {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(tamperedMovieStream.status, 401, "Tampering with the encrypted IV must invalidate the playback token.");
+
+  const movieStreamProbe = await fetch(baseUrl + moviePlaybackBody.playbackUrl, {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(movieStreamProbe.status, 502, "Reserved provider domains must be blocked by the playback proxy.");
+  assert.ok(!(await movieStreamProbe.text()).includes("cdn.example.test"));
+
+  const episodePlaybackSession = await postJson(
+    "/api/playback/session",
+    { kind: "media", id: xtreamEpisodeId },
+    firstCookie,
+  );
+  assert.equal(episodePlaybackSession.status, 200);
+  const episodePlaybackBody = await episodePlaybackSession.json();
+  assert.equal(episodePlaybackBody.title, "CI Pilot");
+  assert.equal(episodePlaybackBody.streamType, "file");
+  assert.ok(!JSON.stringify(episodePlaybackBody).includes("CI_EPISODE_STREAM_SECRET"));
+
+  const seriesPlaybackSession = await postJson(
+    "/api/playback/session",
+    { kind: "media", id: xtreamSeriesId },
+    firstCookie,
+  );
+  assert.equal(seriesPlaybackSession.status, 404, "Series metadata must not be playable as a video resource.");
+
+  const xtreamChannel = await database.query(
+    "INSERT INTO media_source_channels (source_id, external_id, title, group_title, tvg_id, stream_url_ciphertext) " +
+    "VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+    [
+      xtreamBody.source.id,
+      "ci-playback-live",
+      "CI Playback Live",
+      "Live",
+      "ci.playback",
+      encryptPlaybackSecret({ url: "https://cdn.example.test/live/channel.ts?auth=CI_LIVE_STREAM_SECRET" }),
+    ],
+  );
+  const channelPlaybackSession = await postJson(
+    "/api/playback/session",
+    { kind: "channel", id: xtreamChannel.rows[0].id },
+    firstCookie,
+  );
+  assert.equal(channelPlaybackSession.status, 200);
+  const channelPlaybackBody = await channelPlaybackSession.json();
+  assert.equal(channelPlaybackBody.title, "CI Playback Live");
+  assert.equal(channelPlaybackBody.streamType, "mpegts");
+  assert.ok(!JSON.stringify(channelPlaybackBody).includes("CI_LIVE_STREAM_SECRET"));
+  assert.ok(!JSON.stringify(channelPlaybackBody).includes("cdn.example.test"));
+
+  const outsiderRegistration = await postJson("/api/auth/register", {
+    displayName: "CI Outsider",
+    email: "ci-outsider-" + randomUUID() + "@example.test",
+    password: "NMCTV-CI-Strong-Password-2026!",
+  });
+  assert.equal(outsiderRegistration.status, 201);
+  const outsiderCookie = sessionCookie(outsiderRegistration);
+  const outsiderSession = await postJson(
+    "/api/playback/session",
+    { kind: "media", id: xtreamMovieId },
+    outsiderCookie,
+  );
+  assert.equal(outsiderSession.status, 404, "Workspace members from another account must not obtain playback sessions.");
+  const outsiderStream = await fetch(baseUrl + channelPlaybackBody.playbackUrl, {
+    headers: { cookie: outsiderCookie },
+  });
+  assert.equal(outsiderStream.status, 401, "Playback tokens must be bound to the creating user.");
+
+  const pausePlaybackSource = await requestJson(
+    "/api/sources/" + xtreamBody.source.id,
+    "PATCH",
+    { enabled: false },
+    firstCookie,
+  );
+  assert.equal(pausePlaybackSource.status, 200);
+  const revokedStream = await fetch(baseUrl + channelPlaybackBody.playbackUrl, {
+    headers: { cookie: firstCookie },
+  });
+  assert.equal(revokedStream.status, 403, "Disabling a source must revoke already-issued playback tokens.");
+  const resumePlaybackSource = await requestJson(
+    "/api/sources/" + xtreamBody.source.id,
+    "PATCH",
+    { enabled: true },
+    firstCookie,
+  );
+  assert.equal(resumePlaybackSource.status, 200);
 
   const addToLibrary = await postJson("/api/library", { mediaItemId: xtreamMovieId }, firstCookie);
   assert.equal(addToLibrary.status, 201);
@@ -467,7 +623,7 @@ try {
   });
   assert.equal(relogin.status, 200, "The new login session must authenticate.");
 
-  process.stdout.write("NMCTV smoke test passed: auth lifecycle, workspace access, M3U/Xtream source CRUD and encrypted secret storage.\n");
+  process.stdout.write("NMCTV smoke test passed: auth lifecycle, workspace access, catalogue privacy, encrypted HLS/MPEG-TS playback sessions, protected streaming and live source revocation.\n");
 } catch (error) {
   process.stderr.write((error instanceof Error ? error.stack : String(error)) + "\n");
   process.stderr.write(serverLog + "\n");

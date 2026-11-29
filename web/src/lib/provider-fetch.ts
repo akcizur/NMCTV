@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { request as httpRequest, type RequestOptions as HttpRequestOptions } from "node:http";
+import { request as httpRequest, type IncomingMessage, type RequestOptions as HttpRequestOptions } from "node:http";
 import { request as httpsRequest } from "node:https";
 
 export class ProviderFetchError extends Error {
@@ -293,6 +293,155 @@ export async function fetchProviderText(
       contentType: result.contentType,
       finalUrl: current.toString(),
     };
+  }
+
+  throw new ProviderFetchError("The provider could not be reached.");
+}
+
+
+type ProviderStreamOptions = {
+  range?: string | null;
+  signal?: AbortSignal;
+};
+
+export type ProviderStreamResult = {
+  response: IncomingMessage;
+  finalUrl: string;
+  statusCode: number;
+};
+
+export function isValidProviderByteRange(value: string): boolean {
+  if (!value.startsWith("bytes=") || value.length > 80) return false;
+  const spec = value.slice(6);
+  if (!spec || spec.includes(",")) return false;
+  const separator = spec.indexOf("-");
+  if (separator < 0 || separator !== spec.lastIndexOf("-")) return false;
+  const start = spec.slice(0, separator);
+  const end = spec.slice(separator + 1);
+  if (!start && !end) return false;
+  const isDigits = (part: string) => !part || [...part].every((char) => char >= "0" && char <= "9");
+  if (!isDigits(start) || !isDigits(end)) return false;
+  if (start.length > 16 || end.length > 16) return false;
+  if (start && end && BigInt(start) > BigInt(end)) return false;
+  return true;
+}
+
+function requestPinnedStream(
+  url: URL,
+  address: PinnedAddress,
+  range: string | null,
+  signal?: AbortSignal,
+): Promise<IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    const transport = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const pinnedLookup = ((
+      _hostname: string,
+      options: unknown,
+      callback: (...args: unknown[]) => void,
+    ) => {
+      if (
+        typeof options === "object" &&
+        options !== null &&
+        "all" in options &&
+        Boolean((options as { all?: boolean }).all)
+      ) {
+        callback(null, [{ address: address.address, family: address.family }]);
+      } else {
+        callback(null, address.address, address.family);
+      }
+    }) as NonNullable<HttpRequestOptions["lookup"]>;
+
+    const headers: Record<string, string> = {
+      Accept: "*/*",
+      "Accept-Encoding": "identity",
+      "User-Agent": "NMCTV/1.0 media-playback",
+      Connection: "close",
+    };
+    if (range) headers.Range = range;
+
+    const request = transport(url, {
+      method: "GET",
+      agent: false,
+      lookup: pinnedLookup,
+      headers,
+    });
+
+    let settled = false;
+    const connectionTimeout = setTimeout(() => {
+      request.destroy(new ProviderFetchError("The provider connection timed out."));
+    }, REQUEST_TIMEOUT_MS);
+
+    const abort = () => {
+      request.destroy(new ProviderFetchError("The playback request was cancelled."));
+    };
+
+    if (signal?.aborted) {
+      clearTimeout(connectionTimeout);
+      reject(new ProviderFetchError("The playback request was cancelled."));
+      return;
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+
+    request.on("response", (response) => {
+      settled = true;
+      clearTimeout(connectionTimeout);
+      response.once("close", () => signal?.removeEventListener("abort", abort));
+      resolve(response);
+    });
+    request.on("error", (error) => {
+      clearTimeout(connectionTimeout);
+      signal?.removeEventListener("abort", abort);
+      if (!settled) reject(error);
+    });
+    request.setTimeout(30_000, () => {
+      request.destroy(new ProviderFetchError("The provider stream became inactive."));
+    });
+    request.end();
+  });
+}
+
+export async function fetchProviderStream(
+  input: string,
+  options: ProviderStreamOptions = {},
+): Promise<ProviderStreamResult> {
+  const range = options.range?.trim() || null;
+  if (range && !isValidProviderByteRange(range)) {
+    throw new ProviderFetchError("The requested byte range is invalid.");
+  }
+
+  let current = validatedUrl(input);
+  for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount += 1) {
+    if (options.signal?.aborted) {
+      throw new ProviderFetchError("The playback request was cancelled.");
+    }
+
+    const hostname = current.hostname.replaceAll("[", "").replaceAll("]", "").toLowerCase();
+    const addresses = await resolvePublicAddresses(hostname);
+    const response = await requestPinnedStream(current, addresses[0], range, options.signal);
+    const statusCode = response.statusCode ?? 0;
+    const rawLocation = response.headers.location;
+    const location = Array.isArray(rawLocation) ? rawLocation[0] ?? null : rawLocation ?? null;
+
+    if (location && [301, 302, 303, 307, 308].includes(statusCode)) {
+      response.destroy();
+      if (redirectCount === MAX_REDIRECTS) {
+        throw new ProviderFetchError("The provider redirected too many times.");
+      }
+      try {
+        current = validatedUrl(new URL(location, current).toString());
+      } catch (error) {
+        if (error instanceof ProviderFetchError) throw error;
+        throw new ProviderFetchError("The provider returned an invalid redirect.");
+      }
+      continue;
+    }
+
+    if (![200, 206, 416].includes(statusCode)) {
+      response.resume();
+      throw new ProviderFetchError("The provider returned HTTP " + statusCode + ".");
+    }
+
+    return { response, finalUrl: current.toString(), statusCode };
   }
 
   throw new ProviderFetchError("The provider could not be reached.");

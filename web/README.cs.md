@@ -76,12 +76,14 @@ samostatný klíč a zahrňte jej do zabezpečeného zálohování i plánu rota
 - Import řad a epizod Xtream na vyžádání, seskupená metadata epizod a stav synchronizace jednotlivých seriálů
 - Katalogové záznamy oddělené podle zdroje, šifrované filmové a epizodní stream URL a osobní seznam titulů
 - API katalogu, knihovny a epizod vrací pouze metadata; šifrované adresy přehrávání zůstávají na serveru
+- Společný webový přehrávač pro HLS, MPEG-TS, FLV a běžné videosoubory se šifrovanými relacemi vázanými na uživatele
+- Streamovací proxy na stejné doméně s HTTP Range, přepisem HLS segmentů/klíčů/variant a kontrolou oprávnění workspace a zdroje při každém požadavku
 - PostgreSQL schéma, migrace s kontrolou checksumů a Docker Compose
 - TypeScript kontrola, parserové a adresní testy, kontrola migrací, produkční build a autentizační/API smoke test
 - Kontrola shody EN/CZ překladových klíčů a formátovacích parametrů webu i nativních Compose zdrojů
 
-Prohlížeč řad a epizod zatím zobrazuje pouze metadata. Společné přehrávání videa,
-přehrávání živé TV, průběh sledování a pokračování, ověření e-mailu, obnova hesla,
+Společný přehrávač aktuálně podporuje přímé přehrávání HLS, MPEG-TS/FLV a běžných videosouborů. Streamovací route vyžaduje dlouho běžící Node.js runtime používaný v Docker Compose; serverless funkce s omezenou délkou běhu nejsou podporovaným produkčním prostředím pro dlouhé filmy. Použijte trvalý Node.js/kontejnerový hosting nebo samostatnou mediální gateway. DRM chráněné streamy,
+průběh sledování a pokračování, výběr titulků, ověření e-mailu, obnova hesla,
 MFA, OAuth, fakturace a veřejné produkční nasazení zatím nejsou implementovány.
 Import katalogu aktuálně podporuje Xtream zdroje; M3U zůstává podporováno
 pro živé kanály a XMLTV. XMLTV import
