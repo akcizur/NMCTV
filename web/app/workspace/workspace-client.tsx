@@ -196,7 +196,8 @@ export default function WorkspaceClient({
       setSources((current) => current.map((item) =>
         item.id === source.id ? result.source! : item,
       ));
-      setSourceNotice((result.imported ?? 0) + " channels imported from " + source.displayName + ".");
+      setSourceNotice((result.imported ?? 0) + " channels imported from " + source.displayName + ". Synchronise EPG again to refresh programme data.");
+      setGuideProgrammes((current) => current.filter((programme) => programme.sourceId !== source.id));
       if (section === "Live TV") {
         const channelResponse = await fetch("/api/channels?limit=500", { cache: "no-store" });
         const channelResult = await channelResponse.json() as { channels?: MediaChannelSummary[] };
