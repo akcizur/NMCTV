@@ -72,14 +72,17 @@ also localised in English and Czech.
 - M3U and Xtream source management with encrypted credentials
 - Safe provider fetch, M3U/Xtream parsers and workspace-scoped channel sync
 - Imported channel browser with XMLTV programme guide (M3U url-tvg and Xtream xmltv.php)
-- Encrypted stream URLs; guide and channel APIs never return provider stream addresses
+- Xtream VOD movie and series catalogue import with category and title metadata
+- Source-scoped catalogue records, encrypted movie stream addresses and a personal watchlist
+- Catalogue and library APIs return metadata only; encrypted playback addresses stay server-side
 - PostgreSQL schema, checksum-tracked migrations and Docker Compose
 - TypeScript check, parser/address tests, PostgreSQL migration check,
-  production build and authentication/source smoke tests
+  production build and authentication/API smoke tests
 
-Email verification, password recovery, MFA, OAuth, VOD/catalogue import,
-video playback, billing and a public production deployment are not yet
-implemented. XMLTV import currently supports plain XML responses (not gzipped
+Email verification, password recovery, MFA, OAuth, video playback, series episode
+details, billing and a public production deployment are not yet implemented.
+Catalogue import currently supports Xtream sources; M3U remains supported for live
+channels and XMLTV. XMLTV import currently supports plain XML responses (not gzipped
 feeds); EPG programmes are matched using provider tvg-id/epg_channel_id values. Do not expose the current account system as a production-ready
 public signup service until email verification, recovery, monitoring and
 deployment-specific abuse protection are added. Provider secrets must never
