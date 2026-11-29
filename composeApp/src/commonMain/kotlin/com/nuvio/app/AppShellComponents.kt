@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +81,7 @@ import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.HomeScreen
+import com.akcizur.nmctv.ui.NmctvHomeScreen
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryScreen
@@ -294,6 +296,8 @@ internal fun AppTabHost(
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
             }
+
+            AppScreenTab.Nmctv -> NmctvHomeScreen(modifier = contentModifier)
 
             AppScreenTab.Settings -> {
                 SettingsScreen(
@@ -593,6 +597,29 @@ internal fun TabletFloatingTopBar(
                             )
                         },
                     )
+                    TabletTopPillItem(
+              label = "NMCTV",
+              selected = selectedTab == AppScreenTab.Nmctv,
+              focusId = "top_nav_nmctv",
+              onClick = { onTabSelected(AppScreenTab.Nmctv) },
+              labelFraction = labelFraction,
+              pillHeight = pillHeight,
+              expandedHorizontalPadding = expandedHorizontalPadding,
+              collapsedHorizontalPadding = iconCollapsedPadding,
+              textStyle = labelTextStyle,
+              icon = {
+                  Icon(
+                      imageVector = Icons.Default.Tv,
+                      contentDescription = "NMCTV",
+                      modifier = Modifier.size(navIconSize),
+                      tint = if (selectedTab == AppScreenTab.Nmctv) {
+                          tokens.colors.textPrimary
+                      } else {
+                          Color.White.copy(alpha = 0.70f)
+                      },
+                  )
+              },
+          )
                     TabletTopPillItem(
                         label = stringResource(Res.string.compose_nav_settings),
                         selected = selectedTab == AppScreenTab.Settings,
@@ -901,6 +928,20 @@ internal fun DesktopHoverSidebar(
                         tint = color,
                     )
                 }
+                DesktopSidebarItem(
+          id = "sidebar_nmctv",
+          label = "NMCTV",
+          selected = selectedTab == AppScreenTab.Nmctv,
+          expanded = sidebarExpanded,
+          onClick = { selectTab(AppScreenTab.Nmctv) },
+      ) { color ->
+          Icon(
+              imageVector = Icons.Default.Tv,
+              contentDescription = "NMCTV",
+              modifier = Modifier.size(DesktopSidebarIconSize),
+              tint = color,
+          )
+      }
                 DesktopSidebarItem(
                     id = "sidebar_settings",
                     label = stringResource(Res.string.compose_settings_page_root),

@@ -1033,6 +1033,10 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "deskt
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
 }
 
+compose.resources {
+    packageOfResClass = "nuvio.composeapp.generated.resources"
+}
+
 kotlin {
     android {
         namespace = "com.nuvio.app"
@@ -1308,8 +1312,8 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
-            packageName = "Nuvio"
-            packageVersion = desktopReleasePackageVersion
+            packageName = "NMCTV"
+            packageVersion = "1.0.0"
             vendor = "Nuvio Media"
             if (isMacHost) {
                 appResourcesRootDir.set(macosPlayerAppResourcesRoot)

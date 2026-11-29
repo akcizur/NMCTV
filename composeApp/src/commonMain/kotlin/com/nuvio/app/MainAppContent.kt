@@ -443,6 +443,7 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.Nmctv -> Unit
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
     }
@@ -1457,6 +1458,7 @@ internal fun MainAppContent(
                             AppScreenTab.Home -> "home"
                             AppScreenTab.Search -> "search"
                             AppScreenTab.Library -> "library"
+                            AppScreenTab.Nmctv -> "nmctv"
                             AppScreenTab.Settings -> "settings"
                         }
                         // The navigation rail can be a sidebar or the floating top bar depending on
