@@ -165,6 +165,9 @@ const messages: Record<Locale, Record<string, string>> = {
     "error.epgSync": "The EPG could not be synchronised.",
     "error.epgProvider": "The provider EPG could not be reached. Check the source configuration.",
     "error.sourceRemove": "The source could not be removed.",
+    "error.mediaSourceSave": "The media source could not be saved.",
+    "error.noWorkspace": "No workspace is available for this account.",
+    "error.xtreamChannelLimit": "The Xtream provider exceeds the 5,000 channel limit.",
     "error.login": "Sign-in failed. Check your email and password.",
     "error.localhost": "The request was rejected because the source address is not publicly routable.",
     "error.notAuthenticated": "Authentication required.",
@@ -378,6 +381,9 @@ const messages: Record<Locale, Record<string, string>> = {
     "error.epgSync": "EPG se nepodařilo synchronizovat.",
     "error.epgProvider": "EPG poskytovatele není dostupné. Zkontrolujte nastavení zdroje.",
     "error.sourceRemove": "Zdroj se nepodařilo odebrat.",
+    "error.mediaSourceSave": "Mediální zdroj se nepodařilo uložit.",
+    "error.noWorkspace": "Pro tento účet není k dispozici žádný workspace.",
+    "error.xtreamChannelLimit": "Poskytovatel Xtream překračuje limit 5 000 kanálů.",
     "error.login": "Přihlášení selhalo. Zkontrolujte e-mail a heslo.",
     "error.localhost": "Požadavek byl odmítnut, protože adresa zdroje není veřejně dostupná.",
     "error.notAuthenticated": "Je nutné se přihlásit.",
@@ -521,6 +527,9 @@ const exactErrorKeys: Record<string, string> = {
   "The EPG could not be synchronised.": "error.epgSync",
   "The provider EPG could not be reached. Check the source configuration.": "error.epgProvider",
   "The source could not be removed.": "error.sourceRemove",
+  "The media source could not be saved.": "error.mediaSourceSave",
+  "No workspace is available for this account.": "error.noWorkspace",
+  "The Xtream provider exceeds the 5,000 channel limit.": "error.xtreamChannelLimit",
   "Invalid request origin.": "error.invalidOrigin",
   "Expected a JSON request.": "error.expectedJson",
   "Invalid request body.": "error.invalidBody",
@@ -585,7 +594,10 @@ export function localizeMessage(message: string | undefined, locale: Locale): st
   if (key) return messages.cs[key] ?? message;
 
   const urlLength = message.match(/^(.+) must be a URL shorter than 2048 characters\.$/);
-  if (urlLength) return messages.cs["error.nameUrlLength"].replace("{label}", urlLength[1]);
+  if (urlLength) {
+    const label = urlLength[1].toLowerCase().includes("playlist") ? "URL playlistu" : "URL serveru";
+    return messages.cs["error.nameUrlLength"].replace("{label}", label);
+  }
 
   const invalidUrl = message.match(/^Enter a valid (.+)\.$/);
   if (invalidUrl) {
@@ -594,7 +606,10 @@ export function localizeMessage(message: string | undefined, locale: Locale): st
   }
 
   const protocol = message.match(/^(.+) must use HTTP or HTTPS\.$/);
-  if (protocol) return messages.cs["error.urlProtocol"].replace("{label}", protocol[1]);
+  if (protocol) {
+    const label = protocol[1].toLowerCase().includes("playlist") ? "URL playlistu" : "URL serveru";
+    return messages.cs["error.urlProtocol"].replace("{label}", label);
+  }
 
   const httpStatus = message.match(/^The provider returned HTTP (\d+)\.$/);
   if (httpStatus) return "Poskytovatel vrátil HTTP " + httpStatus[1] + ".";
@@ -603,5 +618,5 @@ export function localizeMessage(message: string | undefined, locale: Locale): st
     const count = message.match(/(\d+)/)?.[1] ?? "50 000";
     return "XMLTV program překračuje limit " + count + " pořadů.";
   }
-  return message;
+  return messages.cs["error.generic"];
 }
