@@ -730,7 +730,7 @@ export default function WorkspaceClient({
                 const configured = area.name === "Live TV" && totalImportedChannels > 0;
                 const areaStatus = area.name === "Live TV"
                   ? (configured ? t("workspace.contentImported") : t("workspace.noContent"))
-                  : t("workspace.comingSoon");
+                  : t("workspace.readyToImport");
                 return (
                   <button
                     className="destination-row"
