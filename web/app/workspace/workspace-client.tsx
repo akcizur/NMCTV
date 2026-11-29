@@ -1148,16 +1148,8 @@ export default function WorkspaceClient({
         ) : (
           <section className="empty-workspace">
             <p className="eyebrow">{t("empty.foundation")}</p>
-            <h2>
-              {section === "My library"
-                ? t("empty.libraryTitle")
-                : t("empty.settingsTitle")}
-            </h2>
-            <p>
-              {section === "Settings"
-                ? t("empty.settingsCopy")
-                : t("empty.libraryCopy")}
-            </p>
+            <h2>{t("empty.settingsTitle")}</h2>
+            <p>{t("empty.settingsCopy")}</p>
             <span className="status-line"><i aria-hidden="true" />{t("empty.pending")}</span>
           </section>
         )}
