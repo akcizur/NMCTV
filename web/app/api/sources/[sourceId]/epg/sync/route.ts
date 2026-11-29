@@ -63,7 +63,7 @@ async function storeProgrammes(
           programme.startsAt,
           programme.endsAt,
         );
-        const start = values.length - 6;
+        const start = values.length - 7;
         return "(" + [1, 2, 3, 4, 5, 6, 7].map((step) => "$" + (start + step)).join(", ") + ")";
       });
       await client.query(
