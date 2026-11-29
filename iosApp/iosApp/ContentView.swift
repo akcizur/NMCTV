@@ -1146,9 +1146,9 @@ private final class NativeProfileSwitcherViewModel: ObservableObject {
                 } else if let message = result.message, !message.isEmpty {
                     self.errorMessage = message
                 } else if result.retryAfterSeconds > 0 {
-                    self.errorMessage = "Try again in \(result.retryAfterSeconds) seconds."
+                    self.errorMessage = String.localizedStringWithFormat(NSLocalizedString("profile_pin_retry_after", comment: "PIN retry countdown"), result.retryAfterSeconds);
                 } else {
-                    self.errorMessage = "Incorrect PIN."
+                    self.errorMessage = NSLocalizedString("profile_pin_incorrect", comment: "Incorrect profile PIN");
                 }
             }
         }
