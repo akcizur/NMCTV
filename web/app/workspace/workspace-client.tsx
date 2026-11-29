@@ -938,6 +938,15 @@ export default function WorkspaceClient({
                       {item.overview && <p>{item.overview}</p>}
                     </div>
                     <div className="media-row-actions">
+                      {item.mediaType === "series" && (
+                        <button
+                          className="pill-button pill-button-quiet source-action"
+                          onClick={() => openSeries(item)}
+                          type="button"
+                        >
+                          {t("series.episodes")}
+                        </button>
+                      )}
                       {item.inLibrary ? (
                         <button className="pill-button pill-button-quiet source-action" disabled={libraryBusyId === item.id} onClick={() => void removeFromLibrary(item, false)} type="button">
                           {t("catalogue.remove")}
