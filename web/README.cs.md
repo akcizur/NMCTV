@@ -72,13 +72,17 @@ samostatný klíč a zahrňte jej do zabezpečeného zálohování i plánu rota
 - Správa M3U a Xtream zdrojů se šifrovanými přihlašovacími údaji
 - Bezpečné načítání poskytovatelů, parsery M3U/Xtream a synchronizace kanálů v rámci workspace
 - Prohlížeč importovaných kanálů s XMLTV televizním programem (M3U url-tvg a Xtream xmltv.php)
-- Šifrované adresy streamů; API průvodce a kanálů nikdy nevrací adresy streamů
+- Import filmů a seriálů z Xtream včetně kategorií a metadat titulů
+- Katalogové záznamy oddělené podle zdroje, šifrované filmové stream URL a osobní seznam titulů
+- API katalogu a knihovny vrací pouze metadata; šifrované adresy přehrávání zůstávají na serveru
 - PostgreSQL schéma, migrace s kontrolou checksumů a Docker Compose
-- TypeScript kontrola, parserové a adresní testy, kontrola migrací, produkční build a autentizační smoke test
+- TypeScript kontrola, parserové a adresní testy, kontrola migrací, produkční build a autentizační/API smoke test
 - Kontrola shody EN/CZ překladových klíčů a formátovacích parametrů webu i nativních Compose zdrojů
 
-Ověření e-mailu, obnova hesla, MFA, OAuth, import VOD katalogu, video přehrávač,
-fakturace a veřejné produkční nasazení zatím nejsou implementovány. XMLTV import
+Ověření e-mailu, obnova hesla, MFA, OAuth, přehrávání videa, detaily epizod
+seriálů, fakturace a veřejné produkční nasazení zatím nejsou implementovány.
+Import katalogu aktuálně podporuje Xtream zdroje; M3U zůstává podporováno
+pro živé kanály a XMLTV. XMLTV import
 momentálně podporuje běžné XML odpovědi (nikoli gzip feedy); pořady se párují
 podle hodnot `tvg-id` / `epg_channel_id`.
 
