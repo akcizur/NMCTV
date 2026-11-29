@@ -90,15 +90,19 @@ export async function GET(request: Request) {
   }
 
   try {
+    const hlsUrl = isHlsPlaylistUrl(payload.url);
     const upstream = await fetchProviderStream(payload.url, {
-      range: request.headers.get("range"),
+      range: hlsUrl ? null : request.headers.get("range"),
       signal: request.signal,
     });
 
     const upstreamType = safeProviderHeader(upstream.response.headers["content-type"]) ?? "";
-    const shouldRewrite = upstream.statusCode === 200 &&
-      !request.headers.has("range") &&
-      (isHlsPlaylistUrl(payload.url) || isHlsMimeType(upstreamType));
+    const hlsMimeType = isHlsMimeType(upstreamType);
+    const shouldRewrite = upstream.statusCode === 200 && (hlsUrl || hlsMimeType);
+    if ((hlsUrl || hlsMimeType) && !shouldRewrite) {
+      upstream.response.destroy();
+      return NextResponse.json({ error: "The media provider returned an invalid playlist response." }, { status: 502 });
+    }
 
     if (shouldRewrite) {
       const manifest = await readPlaylist(upstream.response);
