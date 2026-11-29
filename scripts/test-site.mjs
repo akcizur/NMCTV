@@ -11,8 +11,14 @@ const sitemapPages = ["", "links.html", "docs.html", "about.html"];
 const read = (path) => readFile(resolve(site, path), "utf8");
 
 const script = await read("assets/site.js");
+const baseStyles = await read("assets/site.css");
+const themeStyles = await read("assets/zen-theme.css");
 const dictionaryMatch = /en:\s*\{([\s\S]*?)\n\s*\},\s*cs:\s*\{([\s\S]*?)\n\s*\}\s*\};/.exec(script);
 assert.ok(dictionaryMatch, "Both language dictionaries must exist.");
+assert.match(themeStyles, /--bg:\s*#e9e5da/i, "The Zen background token must be present.");
+assert.match(themeStyles, /--text:\s*#1f1d1b/i, "The Zen foreground token must be present.");
+assert.match(themeStyles, /--accent:\s*#f4694a/i, "The terracotta accent token must be present.");
+assert.match(baseStyles, /\.button\s*\{[^}]*border-radius:\s*var\(--pill\)/s, "Primary buttons must remain pill-shaped.");
 
 function dictionaryKeys(block) {
   return new Set([...block.matchAll(/"([^"]+)":/gm)].map((match) => match[1]));
@@ -32,6 +38,9 @@ for (const page of pages) {
   assert.match(html, /name="viewport"/i, page + " must include a responsive viewport.");
   assert.match(html, /data-language-toggle/, page + " must include the language switch.");
   assert.match(html, /assets\/site\.css/, page + " must load the shared stylesheet.");
+  assert.match(html, /assets\/zen-theme\.css/, page + " must load the Zen theme layer.");
+  assert.match(html, /fonts\.googleapis\.com\/css2/, page + " must load the theme typefaces.");
+  assert.match(html, /theme-color" content="#e9e5da"/, page + " must use the light browser theme color.");
   assert.match(html, /assets\/site\.js/, page + " must load the language script.");
 
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
