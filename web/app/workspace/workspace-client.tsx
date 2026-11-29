@@ -413,6 +413,8 @@ export default function WorkspaceClient({
               <span aria-hidden="true">⌕</span>
               <input
                 aria-label={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterAreas")}
+                ref={searchInputRef}
+                aria-keyshortcuts="/"
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={section === "Live TV" ? t("workspace.filterChannels") : t("workspace.filterSpace")}
                 value={query}
@@ -429,7 +431,7 @@ export default function WorkspaceClient({
           </div>
         </header>
 
-        {section === "Overview" || section === "Discover" ? (
+        {section === "Overview" ? (
           <>
             <section className="workspace-intro">
               <div>
@@ -451,21 +453,22 @@ export default function WorkspaceClient({
 
             <div className="destination-list">
               {filteredAreas.map((area, index) => {
-                const configured = area.name === "Live TV"
-                  ? totalImportedChannels > 0
-                  : sources.some((source) => source.enabled && source.providerKey === "xtream");
+                const configured = area.name === "Live TV" && totalImportedChannels > 0;
+                const areaStatus = area.name === "Live TV"
+                  ? (configured ? t("workspace.contentImported") : t("workspace.noContent"))
+                  : t("workspace.comingSoon");
                 return (
                   <button
                     className="destination-row"
                     key={area.name}
-                    onClick={() => setSection(area.name === "Live TV" ? "Live TV" : "My library")}
+                    onClick={() => setSection(area.name === "Live TV" ? "Live TV" : "Discover")}
                     type="button"
                   >
                     <span className="destination-index">{String(index + 1).padStart(2, "0")}</span>
                     <span className="destination-copy">
                       <strong>{t(area.nameKey)}</strong><small>{t(area.detailKey)}</small>
                     </span>
-                    <span className="destination-state">{configured ? t("workspace.contentImported") : t("workspace.noContent")}</span>
+                    <span className="destination-state">{areaStatus}</span>
                     <span className="feature-arrow" aria-hidden="true">↗</span>
                   </button>
                 );
@@ -475,6 +478,13 @@ export default function WorkspaceClient({
               )}
             </div>
           </>
+        ) : section === "Discover" ? (
+          <section className="empty-workspace">
+            <p className="eyebrow">{t("empty.foundation")}</p>
+            <h2>{t("empty.discoverTitle")}</h2>
+            <p>{t("empty.discoverCopy")}</p>
+            <span className="status-line"><i aria-hidden="true" />{t("empty.pending")}</span>
+          </section>
         ) : section === "Sources" ? (
           <section className="source-manager">
             <div className="source-heading">
@@ -657,7 +667,7 @@ export default function WorkspaceClient({
                 <p className="eyebrow">{t("live.imported")}</p>
                 <h2>{t("workspace.liveTv")}</h2>
               </div>
-              <span className="muted-count">{t("live.shownTotal").replace("{shown}", String(filteredChannels.length)).replace("{total}", String(totalImportedChannels))}</span>
+              <span className="muted-count">{t("live.shownTotal").replace("{shown}", String(filteredChannels.length)).replace("{total}", String(channelTotal))}</span>
             </div>
 
             <div className="channel-toolbar">
@@ -709,6 +719,18 @@ export default function WorkspaceClient({
                   </div>
                   );
                 })}
+              </div>
+            )}
+            {!channelsLoading && channels.length < channelTotal && (
+              <div className="channel-load-more">
+                <button
+                  className="pill-button pill-button-quiet source-action"
+                  disabled={channelsLoadingMore}
+                  onClick={() => void loadMoreChannels()}
+                  type="button"
+                >
+                  {channelsLoadingMore ? t("live.loading") : t("live.loadMore")}
+                </button>
               </div>
             )}
           </section>
