@@ -14,6 +14,7 @@ import {
 } from "@/src/lib/playback";
 import { isHlsMimeType, isHlsPlaylistUrl, rewriteHlsPlaylist } from "@/src/lib/hls-playlist";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
