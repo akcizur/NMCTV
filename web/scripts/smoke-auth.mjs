@@ -516,7 +516,10 @@ try {
   assert.equal(continueBody.items[0].id, xtreamMovieId);
   assert.equal(continueBody.items[0].progressPercent, 20);
   assert.ok(!JSON.stringify(continueBody).includes("CI_MOVIE_STREAM_SECRET"));
-  assert.ok(!JSON.stringify(continueBody).includes("cdn.example.test"));
+  const continueMovie = continueBody.items.find((item) => item.id === xtreamMovieId);
+  assert.ok(continueMovie);
+  assert.equal(continueMovie.posterUrl, "https://cdn.example.test/ci-movie.jpg", "Public poster metadata must remain available.");
+  assert.ok(!JSON.stringify(continueBody).includes("auth=CI_MOVIE_STREAM_SECRET"));
   assert.ok(!JSON.stringify(continueBody).includes("xtream-ci-password-marker"));
 
   const completedMovieProgress = await requestJson(
