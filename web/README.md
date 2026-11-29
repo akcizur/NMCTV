@@ -60,7 +60,10 @@ switch is available on the landing page, sign-in page and inside the workspace.
 The selected language is stored in the `nmctv_locale` cookie.
 
 The native Compose app includes Czech resources for all common English strings,
-including player, subtitle, server, party, MDBList and settings resources.
+including the custom NMCTV screen, player, subtitle, server, party, MDBList and
+settings resources. The Android app label, iOS SwiftUI shell, native profile PIN
+prompts, local-network permission reason and downloads Live Activity widget are
+also localised in English and Czech.
 
 ## Included foundation
 
