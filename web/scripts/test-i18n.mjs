@@ -166,6 +166,23 @@ function printfArguments(value) {
     .sort();
 }
 
+const androidEn = parseNativeStrings(
+  await read("../composeApp/src/androidMain/res/values/strings.xml"),
+  "androidMain values",
+);
+const androidCs = parseNativeStrings(
+  await read("../composeApp/src/androidMain/res/values-cs/strings.xml"),
+  "androidMain values-cs",
+);
+for (const [key, englishValue] of androidEn) {
+  assert.ok(androidCs.has(key), "Android Czech resource is missing " + key);
+  assert.deepEqual(
+    formatArguments(androidCs.get(key)),
+    formatArguments(englishValue),
+    "Android Czech resource changed format arguments for " + key,
+  );
+}
+
 const appleBundles = new Map();
 for (const [englishPath, czechPath, label] of appleStringPairs) {
   const [englishSource, czechSource] = await Promise.all([read(englishPath), read(czechPath)]);
