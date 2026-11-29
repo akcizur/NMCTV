@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { LanguageSwitcher, localizeMessage, useI18n } from "@/src/lib/i18n";
 import type {
+  MediaCatalogueItem,
+  MediaCatalogueType,
   MediaChannelSummary,
   MediaGuideProgramme,
   MediaProviderKey,
@@ -52,6 +54,20 @@ export default function WorkspaceClient({
   const [sources, setSources] = useState(initialSources);
   const [channels, setChannels] = useState<MediaChannelSummary[]>([]);
   const [guideProgrammes, setGuideProgrammes] = useState<MediaGuideProgramme[]>([]);
+  const [catalogueItems, setCatalogueItems] = useState<MediaCatalogueItem[]>([]);
+  const [catalogueTotal, setCatalogueTotal] = useState(0);
+  const [catalogueType, setCatalogueType] = useState<MediaCatalogueType>("movie");
+  const [catalogueLoading, setCatalogueLoading] = useState(false);
+  const [catalogueLoadingMore, setCatalogueLoadingMore] = useState(false);
+  const [catalogueError, setCatalogueError] = useState("");
+  const [catalogueRefresh, setCatalogueRefresh] = useState(0);
+  const [catalogueSyncSourceId, setCatalogueSyncSourceId] = useState<string | null>(null);
+  const [libraryItems, setLibraryItems] = useState<MediaCatalogueItem[]>([]);
+  const [libraryTotal, setLibraryTotal] = useState(0);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryLoadingMore, setLibraryLoadingMore] = useState(false);
+  const [libraryError, setLibraryError] = useState("");
+  const [libraryBusyId, setLibraryBusyId] = useState<string | null>(null);
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [channelsLoadingMore, setChannelsLoadingMore] = useState(false);
   const [channelTotal, setChannelTotal] = useState(0);
@@ -71,6 +87,8 @@ export default function WorkspaceClient({
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const channelRequestVersion = useRef(0);
+  const catalogueRequestVersion = useRef(0);
+  const libraryRequestVersion = useRef(0);
   const { locale, t } = useI18n();
   const dateLocale = locale === "cs" ? "cs-CZ" : "en-GB";
   const sectionName = t(sectionKeys[section]);
@@ -164,6 +182,102 @@ export default function WorkspaceClient({
     void loadGuide();
     return () => controller.abort();
   }, [section]);
+
+  useEffect(() => {
+    if (section !== "Discover") return;
+
+    const controller = new AbortController();
+    const requestVersion = ++catalogueRequestVersion.current;
+    setCatalogueLoading(true);
+    setCatalogueError("");
+    setCatalogueItems([]);
+    setCatalogueTotal(0);
+
+    async function loadCatalogue() {
+      const parameters = new URLSearchParams({
+        type: catalogueType,
+        limit: "60",
+        offset: "0",
+      });
+      if (query.trim()) parameters.set("q", query.trim());
+
+      try {
+        const response = await fetch("/api/catalogue?" + parameters.toString(), {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const result = await response.json() as {
+          items?: MediaCatalogueItem[];
+          total?: number;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error || t("error.generic"));
+        if (controller.signal.aborted || requestVersion !== catalogueRequestVersion.current) return;
+        setCatalogueItems(result.items ?? []);
+        setCatalogueTotal(result.total ?? (result.items ?? []).length);
+      } catch (error) {
+        if (controller.signal.aborted || requestVersion !== catalogueRequestVersion.current) return;
+        setCatalogueError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+      } finally {
+        if (!controller.signal.aborted && requestVersion === catalogueRequestVersion.current) {
+          setCatalogueLoading(false);
+        }
+      }
+    }
+
+    const debounce = window.setTimeout(() => void loadCatalogue(), query.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(debounce);
+      controller.abort();
+      catalogueRequestVersion.current += 1;
+    };
+  }, [section, catalogueType, query, catalogueRefresh, locale, t]);
+
+  useEffect(() => {
+    if (section !== "My library") return;
+
+    const controller = new AbortController();
+    const requestVersion = ++libraryRequestVersion.current;
+    setLibraryLoading(true);
+    setLibraryError("");
+    setLibraryItems([]);
+    setLibraryTotal(0);
+
+    async function loadLibrary() {
+      const parameters = new URLSearchParams({ limit: "60", offset: "0" });
+      if (query.trim()) parameters.set("q", query.trim());
+
+      try {
+        const response = await fetch("/api/library?" + parameters.toString(), {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const result = await response.json() as {
+          items?: MediaCatalogueItem[];
+          total?: number;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error || t("error.generic"));
+        if (controller.signal.aborted || requestVersion !== libraryRequestVersion.current) return;
+        setLibraryItems(result.items ?? []);
+        setLibraryTotal(result.total ?? (result.items ?? []).length);
+      } catch (error) {
+        if (controller.signal.aborted || requestVersion !== libraryRequestVersion.current) return;
+        setLibraryError(localizeMessage(error instanceof Error ? error.message : t("error.generic"), locale));
+      } finally {
+        if (!controller.signal.aborted && requestVersion === libraryRequestVersion.current) {
+          setLibraryLoading(false);
+        }
+      }
+    }
+
+    const debounce = window.setTimeout(() => void loadLibrary(), query.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(debounce);
+      controller.abort();
+      libraryRequestVersion.current += 1;
+    };
+  }, [section, query, locale, t]);
   async function signOut() {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
