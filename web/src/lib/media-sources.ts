@@ -21,6 +21,19 @@ export type MediaChannelSummary = {
   groupTitle: string;
 };
 
+export type MediaGuideProgramme = {
+  channelId: string;
+  sourceId: string;
+  channelTitle: string;
+  groupTitle: string;
+  sourceName: string;
+  title: string;
+  description: string;
+  category: string | null;
+  startsAt: string;
+  endsAt: string;
+};
+
 export type MediaSourceSecrets =
   | { url: string }
   | { serverUrl: string; username: string; password: string };
