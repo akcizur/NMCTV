@@ -132,6 +132,68 @@ for (const file of nativeResourceFiles) {
   nativeBaseKeyCount += enStrings.size;
 }
 
+const appleStringPairs = [
+  [
+    "../iosApp/iosApp/en.lproj/Localizable.strings",
+    "../iosApp/iosApp/cs.lproj/Localizable.strings",
+    "iOS app",
+  ],
+  [
+    "../iosApp/iosApp/en.lproj/InfoPlist.strings",
+    "../iosApp/iosApp/cs.lproj/InfoPlist.strings",
+    "iOS InfoPlist",
+  ],
+  [
+    "../iosApp/DownloadsWidgetExtension/en.lproj/Localizable.strings",
+    "../iosApp/DownloadsWidgetExtension/cs.lproj/Localizable.strings",
+    "iOS downloads widget",
+  ],
+];
+
+function parseAppleStrings(source, file) {
+  const values = new Map();
+  const matcher = /^\s*"([^"]+)"\s*=\s*"((?:\\.|[^"\\])*)";\s*$/gm;
+  for (const match of source.matchAll(matcher)) {
+    assert.ok(!values.has(match[1]), file + " contains duplicate key " + match[1]);
+    values.set(match[1], match[2].replace(/\\"/g, '"').replace(/\\\\/g, "\\"));
+  }
+  return values;
+}
+
+function printfArguments(value) {
+  return [...value.matchAll(/%(?:\d+\$)?[0-9.+-]*[@diuoxXfFeEgGcCsSp]/g)]
+    .map((match) => match[0])
+    .sort();
+}
+
+const appleBundles = new Map();
+for (const [englishPath, czechPath, label] of appleStringPairs) {
+  const [englishSource, czechSource] = await Promise.all([read(englishPath), read(czechPath)]);
+  const enStrings = parseAppleStrings(englishSource, englishPath);
+  const csStrings = parseAppleStrings(czechSource, czechPath);
+  for (const [key, englishValue] of enStrings) {
+    assert.ok(csStrings.has(key), label + " is missing Czech key " + key);
+    assert.deepEqual(
+      printfArguments(csStrings.get(key)),
+      printfArguments(englishValue),
+      label + " changed format arguments for " + key,
+    );
+  }
+  appleBundles.set(label, { english: enStrings, czech: csStrings });
+}
+
+const iosContentView = await read("../iosApp/iosApp/ContentView.swift");
+const iosLocalizable = appleBundles.get("iOS app").english;
+for (const match of iosContentView.matchAll(/NSLocalizedString\("([^"]+)"/g)) {
+  assert.ok(iosLocalizable.has(match[1]), "iOS app is missing Localizable.strings key " + match[1]);
+}
+const iosWidget = await read("../iosApp/DownloadsWidgetExtension/DownloadsLiveActivityWidget.swift");
+const widgetLocalizable = appleBundles.get("iOS downloads widget").english;
+for (const match of iosWidget.matchAll(/NSLocalizedString\("([^"]+)"/g)) {
+  assert.ok(widgetLocalizable.has(match[1]), "iOS widget is missing Localizable.strings key " + match[1]);
+}
+const iosInfo = await read("../iosApp/iosApp/Info.plist");
+assert.match(iosInfo, /<string>cs<\/string>/, "The iOS app must declare Czech as a supported locale.");
 const layout = await read("app/layout.tsx");
 assert.match(layout, /<html lang=\{locale\}>/, "Document language must follow the selected locale.");
 assert.match(layout, /LocaleProvider initialLocale=\{locale\}/, "The selected locale must be provided to the app.");
