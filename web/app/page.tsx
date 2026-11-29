@@ -19,7 +19,7 @@ export default function HomePage() {
           <span className="brand-mark" aria-hidden="true"><span /></span>
           <span>NMCTV</span>
         </Link>
-        <nav className="topnav" aria-label={t("nav.platform")}>
+        <nav className="topnav" aria-label={t("nav.mainNavigation")}>
           <a href="#platform">{t("nav.platform")}</a>
           <a href="#principles">{t("nav.principles")}</a>
           <a href="https://github.com/akcizur/NMCTV">{t("nav.source")}</a>
