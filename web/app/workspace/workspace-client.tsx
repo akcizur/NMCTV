@@ -242,9 +242,17 @@ export default function WorkspaceClient({
       setSourceNotice(t("sources.syncSuccess").replace("{count}", String(result.imported ?? 0)).replace("{name}", source.displayName));
       setGuideProgrammes((current) => current.filter((programme) => programme.sourceId !== source.id));
       if (section === "Live TV") {
-        const channelResponse = await fetch("/api/channels?limit=500", { cache: "no-store" });
-        const channelResult = await channelResponse.json() as { channels?: MediaChannelSummary[] };
-        if (channelResponse.ok) setChannels(channelResult.channels ?? []);
+        const parameters = new URLSearchParams({ limit: "500", offset: "0" });
+        if (query.trim()) parameters.set("q", query.trim());
+        const channelResponse = await fetch("/api/channels?" + parameters.toString(), { cache: "no-store" });
+        const channelResult = await channelResponse.json() as {
+          channels?: MediaChannelSummary[];
+          total?: number;
+        };
+        if (channelResponse.ok) {
+          setChannels(channelResult.channels ?? []);
+          setChannelTotal(channelResult.total ?? (channelResult.channels ?? []).length);
+        }
       }
     } catch {
       setSourceError(t("error.provider"));
@@ -253,6 +261,34 @@ export default function WorkspaceClient({
     }
   }
 
+  async function loadMoreChannels() {
+    if (channelsLoadingMore || channelsLoading || channels.length >= channelTotal) return;
+
+    const requestVersion = channelRequestVersion.current;
+    const parameters = new URLSearchParams({ limit: "500", offset: String(channels.length) });
+    if (query.trim()) parameters.set("q", query.trim());
+
+    setChannelsLoadingMore(true);
+    try {
+      const response = await fetch("/api/channels?" + parameters.toString(), { cache: "no-store" });
+      const result = await response.json() as {
+        channels?: MediaChannelSummary[];
+        total?: number;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error || t("error.channelLoad"));
+      if (requestVersion !== channelRequestVersion.current) return;
+      const nextChannels = result.channels ?? [];
+      setChannels((current) => [...current, ...nextChannels]);
+      setChannelTotal(result.total ?? channelTotal);
+    } catch (error) {
+      if (requestVersion === channelRequestVersion.current) {
+        setChannelError(localizeMessage(error instanceof Error ? error.message : t("error.channelLoad"), locale));
+      }
+    } finally {
+      setChannelsLoadingMore(false);
+    }
+  }
   async function syncEpgSource(source: MediaSourceSummary) {
     setSourceError("");
     setSourceNotice("");
@@ -308,13 +344,7 @@ export default function WorkspaceClient({
     );
   }, [query, locale, t]);
 
-  const filteredChannels = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US");
-    if (!normalized) return channels;
-    return channels.filter((channel) =>
-      `${channel.title} ${channel.groupTitle} ${channel.sourceName}`.toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US").includes(normalized),
-    );
-  }, [channels, query, locale]);
+  const filteredChannels = channels;
 
   const guideByChannel = useMemo(() => {
     const now = Date.now();
