@@ -1,0 +1,4 @@
+"download_status_downloading" = "Stahování";
+"download_status_paused" = "Pozastaveno";
+"download_status_failed" = "Selhalo";
+"download_status_active" = "Aktivní";
