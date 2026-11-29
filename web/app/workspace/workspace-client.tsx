@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { LanguageSwitcher, localizeMessage, useI18n } from "@/src/lib/i18n";
 import type {
@@ -53,6 +53,8 @@ export default function WorkspaceClient({
   const [channels, setChannels] = useState<MediaChannelSummary[]>([]);
   const [guideProgrammes, setGuideProgrammes] = useState<MediaGuideProgramme[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
+  const [channelsLoadingMore, setChannelsLoadingMore] = useState(false);
+  const [channelTotal, setChannelTotal] = useState(0);
   const [guideLoading, setGuideLoading] = useState(false);
   const [channelError, setChannelError] = useState("");
   const [providerKey, setProviderKey] = useState<MediaProviderKey>("m3u");
@@ -67,6 +69,8 @@ export default function WorkspaceClient({
   const [syncingSourceId, setSyncingSourceId] = useState<string | null>(null);
   const [syncingEpgSourceId, setSyncingEpgSourceId] = useState<string | null>(null);
   const router = useRouter();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const channelRequestVersion = useRef(0);
   const { locale, t } = useI18n();
   const dateLocale = locale === "cs" ? "cs-CZ" : "en-GB";
   const sectionName = t(sectionKeys[section]);
