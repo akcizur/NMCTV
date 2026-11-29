@@ -98,7 +98,7 @@ const hlsPlaylist = [
   "segment-0001.m4s",
   '#EXT-X-SESSION-KEY:METHOD=AES-128,URI="https://cdn.example.test/keys/session.key?sig=secret"',
   "#EXT-X-ENDLIST",
-].join("\\n");
+].join("\n");
 const rewrittenHlsUrls = [];
 const rewrittenHls = rewriteHlsPlaylist(
   hlsPlaylist,
@@ -114,11 +114,11 @@ assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/hls/video/108
 assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/keys/key.bin"));
 assert.ok(rewrittenHlsUrls.includes("https://provider.example.test/init.mp4"));
 assert.ok(rewrittenHlsUrls.includes("https://cdn.example.test/keys/session.key?sig=secret"));
-assert.equal((rewrittenHls.match(/\\/api\\/playback\\/stream/g) ?? []).length, 5);
+assert.equal((rewrittenHls.match(/\/api\/playback\/stream/g) ?? []).length, 5);
 assert.ok(!rewrittenHls.includes("provider.example.test"));
 assert.ok(!rewrittenHls.includes("sig=secret"));
 assert.throws(
-  () => rewriteHlsPlaylist("#EXTM3U\\njavascript:alert(1)", "https://provider.example.test/master.m3u8", () => "/proxy"),
+  () => rewriteHlsPlaylist("#EXTM3U\njavascript:alert(1)", "https://provider.example.test/master.m3u8", () => "/proxy"),
   /unsupported resource URI/i,
 );
 assert.throws(
