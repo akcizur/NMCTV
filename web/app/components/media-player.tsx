@@ -12,7 +12,7 @@ export type PlaybackSelection = {
 
 type PlaybackSessionResponse = {
   playbackUrl?: string;
-  streamType?: "hls" | "file";
+  streamType?: "hls" | "mpegts" | "file";
   error?: string;
 };
 
@@ -32,6 +32,17 @@ export default function MediaPlayer({
     const controller = new AbortController();
     let disposed = false;
     let hls: Hls | null = null;
+    type MpegTsPlayer = {
+      attachMediaElement: (element: HTMLMediaElement) => void;
+      load: () => void;
+      play: () => Promise<void> | void;
+      pause: () => void;
+      unload: () => void;
+      detachMediaElement: () => void;
+      destroy: () => void;
+      on: (event: string, listener: (...args: unknown[]) => void) => void;
+    };
+    let mpegtsPlayer: MpegTsPlayer | null = null;
     const video = videoRef.current;
 
     async function startPlayback() {
@@ -52,6 +63,41 @@ export default function MediaPlayer({
           throw new Error(result.error || "Playback session could not be created.");
         }
         if (disposed) return;
+
+        if (result.streamType === "mpegts") {
+          const module = await import("mpegts.js");
+          if (disposed) return;
+          const mpegts = module.default as unknown as {
+            getFeatureList: () => { mseLivePlayback: boolean };
+            createPlayer: (
+              source: { type: "mse"; isLive: boolean; url: string },
+              config?: { enableWorker?: boolean; enableStashBuffer?: boolean; stashInitialSize?: number; xhrSetup?: (xhr: XMLHttpRequest) => void },
+            ) => MpegTsPlayer;
+            Events: { ERROR: string };
+          };
+          if (!mpegts.getFeatureList().mseLivePlayback) {
+            throw new Error("MPEG-TS playback is not supported by this browser.");
+          }
+          mpegtsPlayer = mpegts.createPlayer(
+            { type: "mse", isLive: resource.kind === "channel", url: result.playbackUrl },
+            {
+              enableWorker: true,
+              enableStashBuffer: true,
+              stashInitialSize: 256,
+              xhrSetup: (xhr) => { xhr.withCredentials = true; },
+            },
+          );
+          mpegtsPlayer.on(mpegts.Events.ERROR, () => {
+            if (!disposed) {
+              setError(t("player.error"));
+              setLoading(false);
+            }
+          });
+          mpegtsPlayer.attachMediaElement(video);
+          mpegtsPlayer.load();
+          void Promise.resolve(mpegtsPlayer.play()).catch(() => undefined);
+          return;
+        }
 
         if (result.streamType === "hls") {
           const module = await import("hls.js");
@@ -116,6 +162,12 @@ export default function MediaPlayer({
       disposed = true;
       controller.abort();
       hls?.destroy();
+      if (mpegtsPlayer) {
+        mpegtsPlayer.pause();
+        mpegtsPlayer.unload();
+        mpegtsPlayer.detachMediaElement();
+        mpegtsPlayer.destroy();
+      }
       if (video) {
         video.pause();
         video.removeAttribute("src");
