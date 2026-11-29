@@ -362,8 +362,7 @@ export function parseXtreamCatalogue(
       ? String(rawCategoryId)
       : "";
     const categoryName = categories.get(categoryId) ??
-      cleanText(row.category_name, "", 160) ||
-      (categoryId ? "Category " + categoryId : null);
+      (cleanText(row.category_name, "", 160) || (categoryId ? "Category " + categoryId : null));
 
     const extension = typeof row.container_extension === "string" &&
       /^[a-z0-9]{1,8}$/i.test(row.container_extension)
