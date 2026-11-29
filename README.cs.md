@@ -31,8 +31,9 @@ npm run dev
 
 Webové rozhraní podporuje češtinu a angličtinu. Zvolený jazyk se uloží do cookie;
 při první návštěvě se použije první podporovaný jazyk z nastavení prohlížeče
-a jinak angličtina. Podrobnosti jsou v [web/README.md](web/README.md) a
-[českém webovém průvodci](web/README.cs.md).
+a jinak angličtina. Češtinu podporuje také sdílené Compose rozhraní, název
+aplikace pro Android, iOS SwiftUI obal a widget stahování. Podrobnosti jsou
+v [web/README.md](web/README.md) a [českém webovém průvodci](web/README.cs.md).
 
 NMCTV obsahuje registraci a přihlášení e-mailem a heslem, bezpečné session
 cookies, šifrovanou správu M3U/Xtream zdrojů, synchronizaci seznamu kanálů
