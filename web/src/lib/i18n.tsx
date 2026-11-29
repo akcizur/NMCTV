@@ -251,7 +251,18 @@ const messages: Record<Locale, Record<string, string>> = {
     "error.providerTotalTimeout": "The provider request exceeded the total time limit.",
     "error.providerResponseSize": "The provider response exceeds the allowed size.",
     "error.providerCouldNotReach": "The provider could not be reached.",
-    "error.programmeWindow": "Choose a valid guide window of up to 48 hours."
+    "error.programmeWindow": "Choose a valid guide window of up to 48 hours.",
+    "error.catalogueUnsupportedProvider": "Catalogue import currently supports Xtream sources only.",
+    "error.enableCatalogueSource": "Enable this source before importing its catalogue.",
+    "error.catalogueCooldown": "The catalogue was imported recently. Wait 60 seconds before trying again.",
+    "error.invalidCatalogueJson": "The Xtream provider returned invalid catalogue JSON.",
+    "error.catalogueList": "The Xtream provider did not return a catalogue list.",
+    "error.catalogueLimit": "The Xtream provider exceeds the 5,000 catalogue item limit.",
+    "error.emptyCatalogue": "The Xtream provider returned no movies or series to import.",
+    "error.invalidCategoryJson": "The Xtream provider returned invalid category JSON.",
+    "error.invalidCategoryList": "The Xtream provider returned an invalid category list.",
+    "error.catalogueItemNotFound": "Catalogue item not found.",
+    "error.chooseCatalogueType": "Choose movies or series."
   },
   cs: {
     "language.label": "Jazyk",
@@ -492,7 +503,18 @@ const messages: Record<Locale, Record<string, string>> = {
     "error.providerTotalTimeout": "Požadavek poskytovateli překročil celkový časový limit.",
     "error.providerResponseSize": "Odpověď poskytovatele překračuje povolenou velikost.",
     "error.providerCouldNotReach": "Poskytovatele se nepodařilo kontaktovat.",
-    "error.programmeWindow": "Vyberte platné časové okno televizního programu do 48 hodin."
+    "error.programmeWindow": "Vyberte platné časové okno televizního programu do 48 hodin.",
+    "error.catalogueUnsupportedProvider": "Import katalogu aktuálně podporuje pouze zdroje Xtream.",
+    "error.enableCatalogueSource": "Před importem katalogu nejprve aktivujte tento zdroj.",
+    "error.catalogueCooldown": "Katalog byl importován nedávno. Před dalším pokusem počkejte 60 sekund.",
+    "error.invalidCatalogueJson": "Poskytovatel Xtream vrátil neplatný JSON katalogu.",
+    "error.catalogueList": "Poskytovatel Xtream nevrátil seznam katalogu.",
+    "error.catalogueLimit": "Poskytovatel Xtream překračuje limit 5 000 položek katalogu.",
+    "error.emptyCatalogue": "Poskytovatel Xtream nevrátil žádné filmy ani seriály k importu.",
+    "error.invalidCategoryJson": "Poskytovatel Xtream vrátil neplatný JSON kategorií.",
+    "error.invalidCategoryList": "Poskytovatel Xtream nevrátil platný seznam kategorií.",
+    "error.catalogueItemNotFound": "Položka katalogu nebyla nalezena.",
+    "error.chooseCatalogueType": "Vyberte filmy nebo seriály."
   }
 };
 
@@ -634,6 +656,17 @@ const exactErrorKeys: Record<string, string> = {
   "The provider response exceeds the allowed size.": "error.providerResponseSize",
   "The provider could not be reached.": "error.providerCouldNotReach",
   "Choose a valid guide window of up to 48 hours.": "error.programmeWindow",
+  "Catalogue import currently supports Xtream sources only.": "error.catalogueUnsupportedProvider",
+  "Enable this source before importing its catalogue.": "error.enableCatalogueSource",
+  "The catalogue was imported recently. Wait 60 seconds before trying again.": "error.catalogueCooldown",
+  "The Xtream provider returned invalid catalogue JSON.": "error.invalidCatalogueJson",
+  "The Xtream provider did not return a catalogue list.": "error.catalogueList",
+  "The Xtream provider exceeds the 5,000 catalogue item limit.": "error.catalogueLimit",
+  "The Xtream provider returned no movies or series to import.": "error.emptyCatalogue",
+  "The Xtream provider returned invalid category JSON.": "error.invalidCategoryJson",
+  "The Xtream provider returned an invalid category list.": "error.invalidCategoryList",
+  "Catalogue item not found.": "error.catalogueItemNotFound",
+  "Choose movies or series.": "error.chooseCatalogueType",
 };
 
 export function localizeMessage(message: string | undefined, locale: Locale): string {
