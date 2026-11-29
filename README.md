@@ -1,80 +1,67 @@
-<div align="center">
+# NMCTV
 
-  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
+NMCTV is a web-first media SaaS platform. The online web product is the
+primary surface; Kotlin Multiplatform clients are retained as a native
+application layer.
 
-  <p>
-    A free, open-source media app for Windows, macOS, and Linux.
-    <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
+## Quick start — web platform
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+Requirements: Node.js 26 LTS, npm and Docker Compose.
 
-</div>
+Copy the local environment template, change POSTGRES_PASSWORD, then run:
 
-## ⚠️ Alpha Software - Slow Development - Testers Only
+    cp .env.example .env
+    docker compose up --build
 
-Nuvio Desktop is currently in alpha and is intended only for testers. It is under development and is not suitable for daily use.
+Open http://localhost:3000. The web service exposes /api/health and
+/api/ready for process and PostgreSQL readiness checks.
 
-Expect breaking changes with every update. Features, settings, stored data, and compatibility may change or stop working without notice. Do not rely on this build as your primary media app, and report any issues you encounter during testing.
+For frontend-only development:
 
-## Get Nuvio Desktop
+    cd web
+    cp .env.example .env.local
+    npm install
+    npm run dev
 
-Download the latest build from [GitHub Releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest).
+More details are in web/README.md.
 
-- Windows: MSI installer
-- macOS: DMG installer
-- Linux: DEB, RPM, Flatpak, or AppImage
+## Repository layout
 
-## Build from source
+- web/ — Next.js, React and TypeScript SaaS application, API routes,
+  PostgreSQL schema, Dockerfile and web development guide.
+- compose.yaml — local web + PostgreSQL stack.
+- composeApp/src/commonMain/kotlin/com/akcizur/nmctv/ — isolated NMCTV
+  Kotlin/Compose extension package.
+- composeApp/, androidApp/, iosApp/ — retained Kotlin Multiplatform
+  and native application sources from upstream.
+- .github/workflows/ — web and native CI workflows.
 
-```bash
-git clone https://github.com/NuvioMedia/NuvioDesktop.git
-cd NuvioDesktop
-```
+## Native clients
 
-### Run the app
+The Kotlin Multiplatform / Compose Multiplatform project is retained from
+NuvioMedia/NuvioDesktop for Android, iOS, Windows, macOS and Linux. The
+upstream project does not declare a JavaScript or WebAssembly target; the
+SaaS web app therefore lives in its own web/ application inside this repo.
 
-```bash
-./gradlew :composeApp:run
-```
+## Git remotes and upstream updates
 
-On Windows PowerShell:
+After cloning, restore the standard remotes:
 
-```powershell
-.\gradlew.bat :composeApp:run
-```
+    bash scripts/setup-remotes.sh
 
-### Package the app
+On Windows PowerShell, run:
 
-Build a release package for the current host:
+    .\scripts\setup-remotes.ps1
 
-```bash
-./gradlew :composeApp:packageReleaseDistributionForCurrentOS
-```
+origin points to this NMCTV repository; upstream points to the original
+NuvioDesktop repository. To fetch upstream changes, use git fetch upstream.
 
-For platform-specific packaging:
+## License and attribution
 
-Windows PowerShell:
+NMCTV is a derivative work based on NuvioMedia/NuvioDesktop.
+Original upstream source, the declared MPVKit submodule and applicable
+notices are retained. The project is distributed under the GNU General
+Public License v3.0 (GPL-3.0); see LICENSE.
 
-```powershell
-.\gradlew.bat :composeApp:packageReleaseMsi --rerun-tasks
-```
-
-macOS:
-
-```bash
-./scripts/build-macos-release-dmgs.sh --package-only
-```
-
-Linux:
-
-```bash
-./gradlew :composeApp:packageReleaseDeb
-```
-
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
-
-## License
-
-[GNU General Public License v3.0](./LICENSE)
+The upstream project is alpha software; this fork inherits its technical
+limitations and applicable third-party license obligations.
