@@ -139,11 +139,11 @@ export async function consumeAuthRateLimits(
   const emailHash = sha256(email);
   const buckets = action === "login"
     ? [
-        { key: sha256(action + ":ip:" + ipHash), limit: 30 },
+        ...(ip !== "unknown" ? [{ key: sha256(action + ":ip:" + ipHash), limit: 30 }] : []),
         { key: sha256(action + ":email:" + emailHash), limit: 8 },
       ]
     : [
-        { key: sha256(action + ":ip:" + ipHash), limit: 8 },
+        ...(ip !== "unknown" ? [{ key: sha256(action + ":ip:" + ipHash), limit: 8 }] : []),
         { key: sha256(action + ":email:" + emailHash), limit: 3 },
       ];
 
