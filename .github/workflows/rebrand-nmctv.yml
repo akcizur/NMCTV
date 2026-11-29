@@ -35,6 +35,7 @@ jobs:
           GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
         run: |
           git remote add upstream https://github.com/NuvioMedia/NuvioDesktop.git
+          git remote set-url origin https://github.com/akcizur/NMCTV.git
           AUTH_HEADER="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
           git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH_HEADER"
           git checkout -B nmctv-init origin/main
@@ -504,38 +505,136 @@ jobs:
 
           # Primary product documentation: the SaaS web app lives separately from KMP.
           write(
+          # Restore the two remotes locally after clone. Git remote config belongs to
+          # .git/config, so these scripts let a fresh clone recreate origin/upstream.
+          scripts = Path("scripts")
+          scripts.mkdir(parents=True, exist_ok=True)
+          write(
+              "scripts/setup-remotes.sh",
+              """#!/usr/bin/env bash
+          set -euo pipefail
+
+          REPO_URL="https://github.com/akcizur/NMCTV.git"
+          UPSTREAM_URL="https://github.com/NuvioMedia/NuvioDesktop.git"
+
+          if git remote get-url origin >/dev/null 2>&1; then
+            git remote set-url origin "$REPO_URL"
+          else
+            git remote add origin "$REPO_URL"
+          fi
+
+          if git remote get-url upstream >/dev/null 2>&1; then
+            git remote set-url upstream "$UPSTREAM_URL"
+          else
+            git remote add upstream "$UPSTREAM_URL"
+          fi
+
+          git remote -v
+          """,
+          )
+          write(
+              "scripts/setup-remotes.ps1",
+              """$ErrorActionPreference = "Stop"
+
+          $repoUrl = "https://github.com/akcizur/NMCTV.git"
+          $upstreamUrl = "https://github.com/NuvioMedia/NuvioDesktop.git"
+
+          $origin = git remote get-url origin 2>$null
+          if ($LASTEXITCODE -eq 0 -and $origin) {
+              git remote set-url origin $repoUrl
+          } else {
+              git remote add origin $repoUrl
+          }
+
+          $upstream = git remote get-url upstream 2>$null
+          if ($LASTEXITCODE -eq 0 -and $upstream) {
+              git remote set-url upstream $upstreamUrl
+          } else {
+              git remote add upstream $upstreamUrl
+          }
+
+          if ($LASTEXITCODE -ne 0) { throw "Git remote configuration failed." }
+          git remote -v
+          """,
+          )
+
+          # Ensure environment files stay local and keep the setup scripts tracked.
+          gitignore_path = ".gitignore"
+          gitignore = read(gitignore_path)
+          for entry in (".env", ".env.*", "!.env.example", "!scripts/setup-remotes.sh", "!scripts/setup-remotes.ps1"):
+              if entry not in gitignore.splitlines():
+                  gitignore += ("\n" if not gitignore.endswith("\n") else "") + entry + "\n"
+          write(gitignore_path, gitignore)
+
+          write(
               "README.md",
               """# NMCTV
 
-          NMCTV is a web-first media SaaS platform, with Kotlin Multiplatform clients
-          retained as a secondary/native application layer.
+          NMCTV is a web-first media SaaS platform. The online web product is the
+          primary surface; Kotlin Multiplatform clients are retained as a native
+          application layer.
 
-          ## Primary product: NMCTV Web
+          ## Quick start — web platform
 
-          The online product lives in the web application under web/. It uses Next.js,
-          React and TypeScript and is designed to run on a Node.js server.
+          Requirements: Node.js 26 LTS, npm and Docker Compose.
 
-          ## Native foundation
+          Copy the local environment template, change POSTGRES_PASSWORD, then run:
+
+              cp .env.example .env
+              docker compose up --build
+
+          Open http://localhost:3000. The web service exposes /api/health and
+          /api/ready for process and PostgreSQL readiness checks.
+
+          For frontend-only development:
+
+              cd web
+              cp .env.example .env.local
+              npm install
+              npm run dev
+
+          More details are in web/README.md.
+
+          ## Repository layout
+
+          - web/ — Next.js, React and TypeScript SaaS application, API routes,
+            PostgreSQL schema, Dockerfile and web development guide.
+          - compose.yaml — local web + PostgreSQL stack.
+          - composeApp/src/commonMain/kotlin/com/akcizur/nmctv/ — isolated NMCTV
+            Kotlin/Compose extension package.
+          - composeApp/, androidApp/, iosApp/ — retained Kotlin Multiplatform
+            and native application sources from upstream.
+          - .github/workflows/ — web and native CI workflows.
+
+          ## Native clients
 
           The Kotlin Multiplatform / Compose Multiplatform project is retained from
-          NuvioDesktop for Android, iOS, Windows, macOS and Linux clients. The upstream
-          project does not declare a JavaScript or WebAssembly target; the SaaS web app
-          is kept in its own application instead of being forced into the desktop build.
+          NuvioMedia/NuvioDesktop for Android, iOS, Windows, macOS and Linux. The
+          upstream project does not declare a JavaScript or WebAssembly target; the
+          SaaS web app therefore lives in its own web/ application inside this repo.
 
-          NMCTV-specific shared Kotlin code is isolated under
-          composeApp/src/commonMain/kotlin/com/akcizur/nmctv/.
+          ## Git remotes and upstream updates
 
-          ## Upstream and license
+          After cloning, restore the standard remotes:
 
-          NMCTV is a derivative work based on
-          https://github.com/NuvioMedia/NuvioDesktop
+              bash scripts/setup-remotes.sh
 
-          Original upstream source, the MPVKit submodule and applicable notices are
-          retained. This repository is distributed under the GNU General Public
-          License v3.0 (GPL-3.0). See LICENSE for the full text.
+          On Windows PowerShell, run:
+
+              .\\scripts\\setup-remotes.ps1
+
+          origin points to this NMCTV repository; upstream points to the original
+          NuvioDesktop repository. To fetch upstream changes, use git fetch upstream.
+
+          ## License and attribution
+
+          NMCTV is a derivative work based on NuvioMedia/NuvioDesktop.
+          Original upstream source, the declared MPVKit submodule and applicable
+          notices are retained. The project is distributed under the GNU General
+          Public License v3.0 (GPL-3.0); see LICENSE.
 
           The upstream project is alpha software; this fork inherits its technical
-          limitations and applicable notices.
+          limitations and applicable third-party license obligations.
           """,
           )
 
