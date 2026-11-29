@@ -22,15 +22,17 @@ export async function GET(request: Request) {
     source_name: string;
     title: string;
     group_title: string;
+    total_count: string;
   }>(
     "SELECT channel.id, channel.source_id, source.display_name AS source_name, " +
-    "channel.title, channel.group_title " +
+    "channel.title, channel.group_title, count(*) OVER()::text AS total_count " +
     "FROM media_source_channels AS channel " +
     "JOIN media_sources AS source ON source.id = channel.source_id " +
     "JOIN workspace_memberships AS membership ON membership.workspace_id = source.workspace_id " +
     "WHERE membership.user_id = $1 AND source.enabled = true " +
-    "AND ($2 = '' OR channel.title ILIKE '%' || $2 || '%' OR channel.group_title ILIKE '%' || $2 || '%') " +
-    "ORDER BY channel.group_title, channel.title LIMIT $3 OFFSET $4",
+    "AND ($2 = '' OR channel.title ILIKE '%' || $2 || '%' OR channel.group_title ILIKE '%' || $2 || '%' " +
+    "OR source.display_name ILIKE '%' || $2 || '%') " +
+    "ORDER BY channel.group_title, channel.title, channel.id LIMIT $3 OFFSET $4",
     [user.id, query, limit, offset],
   );
 
@@ -43,7 +45,7 @@ export async function GET(request: Request) {
   }));
 
   return NextResponse.json(
-    { channels, limit, offset },
+    { channels, total: Number(result.rows[0]?.total_count ?? 0), limit, offset },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
