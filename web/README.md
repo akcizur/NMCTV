@@ -82,7 +82,7 @@ also localised in English and Czech.
 - TypeScript check, parser/address tests, PostgreSQL migration check,
   production build and authentication/API smoke tests
 
-The shared player currently covers direct playback for HLS, MPEG-TS/FLV and regular media files. DRM-protected streams,
+The shared player currently covers direct playback for HLS, MPEG-TS/FLV and regular media files. The streaming route requires the long-running Node.js runtime used by Docker Compose; bounded-duration serverless functions are not a supported production host for long-form playback. Use a persistent Node.js/container deployment or a dedicated media gateway. DRM-protected streams,
 watch progress/resume, subtitle selection, email verification, password recovery, MFA, OAuth, billing and
 a public production deployment are not yet implemented.
 Catalogue import currently supports Xtream sources; M3U remains supported for live
