@@ -1,6 +1,13 @@
-import { isHlsMimeType } from "@/src/lib/hls-playlist";
-
 export type MediaStreamType = "hls" | "mpegts" | "file";
+
+function isHlsMimeType(contentType: string | null | undefined): boolean {
+  const value = (contentType ?? "").toLowerCase();
+  return value.includes("application/vnd.apple.mpegurl") ||
+    value.includes("application/x-mpegurl") ||
+    value.includes("audio/mpegurl") ||
+    value.includes("audio/x-mpegurl") ||
+    value.includes("application/mpegurl");
+}
 
 const KNOWN_FILE_EXTENSION = /\.(?:mp4|m4v|mov|mkv|webm|avi|wmv|mpg|mpeg|m4a|mp3|aac|ogg|wav)$/i;
 
