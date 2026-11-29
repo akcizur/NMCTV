@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { parseM3UPlaylist, parseM3UPlaylistDocument, buildXtreamApiUrl, buildXtreamXmltvUrl, parseXtreamLiveStreams } from "../src/lib/playlist.ts";
+import { parseM3UPlaylist, parseM3UPlaylistDocument, buildXtreamApiUrl, buildXtreamXmltvUrl, parseXtreamLiveStreams, parseXtreamCatalogue, parseXtreamCategories } from "../src/lib/playlist.ts";
 import { parseXmltv } from "../src/lib/xmltv.ts";
 import { isPublicIpAddress } from "../src/lib/provider-fetch.ts";
 
@@ -97,5 +97,65 @@ assert.equal(parsedXmltv[0].startsAt, "2026-11-29T11:00:00.000Z");
 assert.equal(parsedXmltv[0].endsAt, "2026-11-29T12:00:00.000Z");
 assert.throws(() => parseXmltv("<!DOCTYPE tv [<!ENTITY x SYSTEM 'file:///etc/passwd'>]><tv/>"), /DTD or entity/);
 assert.throws(() => parseXmltv("<tv><programme channel='x' start='20261129120000 +0000' stop='20261129130000 +0000'><title>One</title></programme><programme channel='x' start='20261129130000 +0000' stop='20261129140000 +0000'><title>Two</title></programme></tv>", { maxProgrammes: 1 }), /programme import limit/);
+
+
+const vodCategories = parseXtreamCategories(JSON.stringify([
+  { category_id: "10", category_name: "Drama" },
+  { category_id: 20, category_name: "Documentary" },
+]));
+assert.equal(vodCategories.get("10"), "Drama");
+assert.equal(vodCategories.get("20"), "Documentary");
+
+const parsedMovies = parseXtreamCatalogue(JSON.stringify([
+  {
+    stream_id: 301,
+    name: "The Example",
+    category_id: "10",
+    stream_icon: "https://cdn.example.test/posters/example.jpg",
+    plot: "A test story.",
+    year: "2024",
+    rating: "8.5",
+    container_extension: "mkv",
+  },
+  { stream_id: 301, name: "Duplicate movie" },
+  { stream_id: "301/../../admin", name: "Invalid ID" },
+]), xtreamSecrets, "movie", vodCategories);
+assert.equal(parsedMovies.length, 1, "Movie IDs must be unique and safe for provider paths.");
+assert.equal(parsedMovies[0].externalId, "301");
+assert.equal(parsedMovies[0].mediaType, "movie");
+assert.equal(parsedMovies[0].title, "The Example");
+assert.equal(parsedMovies[0].categoryName, "Drama");
+assert.equal(parsedMovies[0].releaseYear, 2024);
+assert.equal(parsedMovies[0].rating, 8.5);
+assert.equal(parsedMovies[0].overview, "A test story.");
+assert.equal(parsedMovies[0].posterUrl, "https://cdn.example.test/posters/example.jpg");
+const movieStream = new URL(parsedMovies[0].streamUrl);
+assert.equal(movieStream.pathname, "/portal/movie/test%20user/p%40ss%2Fword/301.mkv");
+assert.equal(movieStream.search, "");
+
+const parsedSeries = parseXtreamCatalogue(JSON.stringify([
+  {
+    series_id: 901,
+    name: "Example Series",
+    category_id: "20",
+    cover: "https://cdn.example.test/posters/series.jpg",
+    plot: "A series synopsis.",
+    releaseDate: "2022-10-01",
+    rating: "7.25",
+  },
+]), xtreamSecrets, "series", vodCategories);
+assert.equal(parsedSeries.length, 1);
+assert.equal(parsedSeries[0].mediaType, "series");
+assert.equal(parsedSeries[0].categoryName, "Documentary");
+assert.equal(parsedSeries[0].releaseYear, 2022);
+assert.equal(parsedSeries[0].rating, 7.25);
+assert.equal(parsedSeries[0].streamUrl, null, "A series record must not invent a direct stream URL.");
+assert.equal(parsedSeries[0].posterUrl, "https://cdn.example.test/posters/series.jpg");
+
+assert.equal(
+  parseXtreamCatalogue(JSON.stringify([{ stream_id: 302, name: "Unsafe poster", stream_icon: "javascript:alert(1)" }]), xtreamSecrets, "movie")[0].posterUrl,
+  null,
+);
+assert.throws(() => parseXtreamCatalogue("not json", xtreamSecrets, "movie"), /invalid catalogue JSON/i);
 
 process.stdout.write("NMCTV media parser and provider-address tests passed.\n");
