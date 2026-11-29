@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { parseM3UPlaylist, parseM3UPlaylistDocument, buildXtreamApiUrl, buildXtreamXmltvUrl, parseXtreamLiveStreams, parseXtreamCatalogue, parseXtreamCategories } from "../src/lib/playlist.ts";
+import { parseM3UPlaylist, parseM3UPlaylistDocument, buildXtreamApiUrl, buildXtreamXmltvUrl, buildXtreamSeriesInfoUrl, parseXtreamLiveStreams, parseXtreamCatalogue, parseXtreamCategories, parseXtreamSeriesEpisodes } from "../src/lib/playlist.ts";
 import { parseXmltv } from "../src/lib/xmltv.ts";
 import { isPublicIpAddress } from "../src/lib/provider-fetch.ts";
 
@@ -158,9 +158,6 @@ assert.equal(
 );
 assert.throws(() => parseXtreamCatalogue("not json", xtreamSecrets, "movie"), /invalid catalogue JSON/i);
 
-process.stdout.write("NMCTV media parser and provider-address tests passed.\n");
-
-
 const seriesInfoUrl = new URL(buildXtreamSeriesInfoUrl(
   xtreamSecrets.serverUrl,
   xtreamSecrets.username,
@@ -242,3 +239,5 @@ assert.throws(
   () => parseXtreamSeriesEpisodes(JSON.stringify({ episodes: [] }), xtreamSecrets),
   /episode catalogue/i,
 );
+
+process.stdout.write("NMCTV media parser and provider-address tests passed.\n");
