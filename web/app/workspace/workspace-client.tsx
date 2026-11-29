@@ -79,46 +79,72 @@ export default function WorkspaceClient({
     if (section !== "Live TV") return;
 
     const controller = new AbortController();
-    async function loadChannels() {
-      setChannelsLoading(true);
-      setGuideLoading(true);
-      setChannelError("");
-      try {
-        const [channelResponse, guideResponse] = await Promise.all([
-          fetch("/api/channels?limit=500", {
-            signal: controller.signal,
-            cache: "no-store",
-          }),
-          fetch("/api/guide", {
-            signal: controller.signal,
-            cache: "no-store",
-          }),
-        ]);
-        const channelResult = await channelResponse.json() as { channels?: MediaChannelSummary[]; error?: string };
-        if (!channelResponse.ok) throw new Error(localizeMessage(channelResult.error || t("error.channelLoad"), locale));
-        setChannels(channelResult.channels ?? []);
+    const requestVersion = ++channelRequestVersion.current;
+    setChannelsLoading(true);
+    setChannelError("");
+    setChannels([]);
+    setChannelTotal(0);
 
-        if (guideResponse.ok) {
-          const guideResult = await guideResponse.json() as { programmes?: MediaGuideProgramme[] };
-          setGuideProgrammes(guideResult.programmes ?? []);
-        } else {
-          setGuideProgrammes([]);
-        }
+    async function loadChannels() {
+      const parameters = new URLSearchParams({ limit: "500", offset: "0" });
+      if (query.trim()) parameters.set("q", query.trim());
+
+      try {
+        const response = await fetch("/api/channels?" + parameters.toString(), {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const result = await response.json() as {
+          channels?: MediaChannelSummary[];
+          total?: number;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error || t("error.channelLoad"));
+        if (controller.signal.aborted || requestVersion !== channelRequestVersion.current) return;
+        setChannels(result.channels ?? []);
+        setChannelTotal(result.total ?? (result.channels ?? []).length);
       } catch (error) {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || requestVersion !== channelRequestVersion.current) return;
         setChannelError(localizeMessage(error instanceof Error ? error.message : t("error.channelLoad"), locale));
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && requestVersion === channelRequestVersion.current) {
           setChannelsLoading(false);
-          setGuideLoading(false);
         }
       }
     }
 
-    void loadChannels();
+    const debounce = window.setTimeout(() => void loadChannels(), query.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(debounce);
+      controller.abort();
+      channelRequestVersion.current += 1;
+    };
+  }, [section, query, locale, t]);
+
+  useEffect(() => {
+    if (section !== "Live TV") return;
+
+    const controller = new AbortController();
+    setGuideLoading(true);
+    async function loadGuide() {
+      try {
+        const response = await fetch("/api/guide", { signal: controller.signal, cache: "no-store" });
+        if (response.ok) {
+          const result = await response.json() as { programmes?: MediaGuideProgramme[] };
+          if (!controller.signal.aborted) setGuideProgrammes(result.programmes ?? []);
+        } else if (!controller.signal.aborted) {
+          setGuideProgrammes([]);
+        }
+      } catch {
+        if (!controller.signal.aborted) setGuideProgrammes([]);
+      } finally {
+        if (!controller.signal.aborted) setGuideLoading(false);
+      }
+    }
+
+    void loadGuide();
     return () => controller.abort();
   }, [section]);
-
   async function signOut() {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
