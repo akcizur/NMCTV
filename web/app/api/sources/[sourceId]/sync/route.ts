@@ -78,7 +78,7 @@ async function importChannels(sourceId: string, actorUserId: string, channels: P
           channel.tvgId,
           encryptMediaSourceValue({ url: channel.streamUrl }),
         );
-        const start = values.length - 5;
+        const start = values.length - 6;
         return "(" + [1, 2, 3, 4, 5, 6].map((step) => "$" + (start + step)).join(", ") + ")";
       });
 
