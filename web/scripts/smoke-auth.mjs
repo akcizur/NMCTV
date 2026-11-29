@@ -89,6 +89,8 @@ try {
 
   const guestSources = await fetch(baseUrl + "/api/sources");
   assert.equal(guestSources.status, 401, "Source metadata must require authentication.");
+  const guestChannels = await fetch(baseUrl + "/api/channels");
+  assert.equal(guestChannels.status, 401, "Channel metadata must require authentication.");
 
   const email = "ci-" + randomUUID() + "@example.test";
   const password = "NMCTV-CI-Strong-Password-2026!";
@@ -130,6 +132,27 @@ try {
   assert.ok(!JSON.stringify(m3uBody).includes(m3uMarker), "M3U credentials must never be returned.");
   await assertCiphertext(m3uBody.source.id, m3uMarker);
 
+  const blockedSourceResponse = await postJson("/api/sources", {
+    providerKey: "m3u",
+    displayName: "CI blocked private source",
+    url: "http://127.0.0.1:8080/playlist.m3u",
+  }, firstCookie);
+  assert.equal(blockedSourceResponse.status, 201);
+  const blockedSource = await blockedSourceResponse.json();
+  const blockedSync = await postJson(
+    "/api/sources/" + blockedSource.source.id + "/sync",
+    {},
+    firstCookie,
+  );
+  assert.equal(blockedSync.status, 422, "A private IP source must be rejected before connecting.");
+  assert.match((await blockedSync.json()).error, /non-public|publicly routable/i);
+
+  const blockedStatus = await database.query(
+    "SELECT last_sync_status FROM media_sources WHERE id = $1",
+    [blockedSource.source.id],
+  );
+  assert.equal(blockedStatus.rows[0].last_sync_status, "failed");
+
   const paused = await requestJson(
     "/api/sources/" + m3uBody.source.id,
     "PATCH",
@@ -161,6 +184,14 @@ try {
   assert.equal(listed.sources.length, 2);
   assert.ok(!JSON.stringify(listed).includes(m3uMarker));
   assert.ok(!JSON.stringify(listed).includes(xtreamMarker));
+
+  const removeBlockedSource = await requestJson(
+    "/api/sources/" + blockedSource.source.id,
+    "DELETE",
+    undefined,
+    firstCookie,
+  );
+  assert.equal(removeBlockedSource.status, 200);
 
   const removeM3u = await requestJson(
     "/api/sources/" + m3uBody.source.id,

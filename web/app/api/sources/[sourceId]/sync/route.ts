@@ -57,7 +57,7 @@ function toSummary(row: SourceStatusRow): MediaSourceSummary {
   };
 }
 
-async function importChannels(sourceId: string, channels: ParsedChannel[]) {
+async function importChannels(sourceId: string, actorUserId: string, channels: ParsedChannel[]) {
   const pool = getDatabasePool();
   const client = await pool.connect();
   try {
@@ -170,7 +170,7 @@ export async function POST(request: Request, context: RouteContext) {
       throw new Error("The provider exceeds the 5,000 channel import limit.");
     }
 
-    const updated = await importChannels(source.id, channels);
+    const updated = await importChannels(source.id, user.id, channels);
     return NextResponse.json(
       {
         source: toSummary(updated),

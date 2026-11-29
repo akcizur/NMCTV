@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { MediaSourceSecrets } from "@/src/lib/media-sources";
+type XtreamSecrets = { serverUrl: string; username: string; password: string };
 
 export type ParsedChannel = {
   externalId: string;
@@ -33,8 +33,23 @@ function stableId(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
+function findExtinfComma(line: string): number {
+  let quote: "\"" | "'" | null = null;
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+    if (quote) {
+      if (character === quote) quote = null;
+    } else if (character === "\"" || character === "'") {
+      quote = character;
+    } else if (character === ",") {
+      return index;
+    }
+  }
+  return -1;
+}
+
 function parseExtinf(line: string) {
-  const comma = line.indexOf(",");
+  const comma = findExtinfComma(line);
   const titlePart = comma >= 0 ? line.slice(comma + 1).trim() : "";
   const attributesPart = comma >= 0 ? line.slice(0, comma) : line;
   const attributes: Record<string, string> = {};
@@ -110,7 +125,7 @@ export function buildXtreamApiUrl(
 
 export function parseXtreamLiveStreams(
   text: string,
-  secrets: Extract<MediaSourceSecrets, { serverUrl: string }>,
+  secrets: XtreamSecrets,
 ): ParsedChannel[] {
   let payload: unknown;
   try {
