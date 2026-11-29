@@ -2672,4 +2672,10 @@
   <string name="settings_playback_page_p2p_description">Přehrávání torrentů, profil a cache</string>
   <string name="settings_appearance_description">Motivy, ikona aplikace a jazyk</string>
   <string name="settings_appearance_title">Vzhled</string>
+  <string name="nmctv_home_tagline">Vaše mediální prostředí. Bez hranic.</string>
+  <string name="nmctv_home_welcome">Vítejte v NMCTV</string>
+  <string name="nmctv_home_description">Toto je rozšiřující prostor NMCTV postavený na multiplatformním základu Nuvio. Funkce a integrace pro jednotlivé platformy lze vyvíjet zde, aniž by se mísily s původním zdrojovým kódem.</string>
+  <string name="nmctv_home_multiplatform">Multiplatformní základ</string>
+  <string name="nmctv_home_platforms">Android · iOS · Windows · macOS · Linux</string>
+  <string name="nmctv_home_version">Verze %1$s</string>
 </resources>
