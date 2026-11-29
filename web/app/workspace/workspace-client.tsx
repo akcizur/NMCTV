@@ -155,7 +155,7 @@ export default function WorkspaceClient({
       setServerUrl("");
       setUsername("");
       setPassword("");
-      setSourceNotice(locale === "cs" ? "Zdroj byl uložen. Spusťte synchronizaci pro import kanálů." : "Source saved. Run synchronisation to import its channels.");
+      setSourceNotice(locale === "cs" ? t("sources.savedNotice"));
     } catch {
       setSourceError(t("error.network"));
     } finally {
@@ -274,9 +274,9 @@ export default function WorkspaceClient({
     const normalized = query.trim().toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US");
     if (!normalized) return areas;
     return areas.filter((area) =>
-      `${area.name} ${area.detail}`.toLocaleLowerCase().includes(normalized),
+      `${t(area.nameKey)} ${t(area.detailKey)}`.toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US").includes(normalized),
     );
-  }, [query]);
+  }, [query, locale, t]);
 
   const filteredChannels = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase(locale === "cs" ? "cs-CZ" : "en-US");
@@ -312,7 +312,7 @@ export default function WorkspaceClient({
   return (
     <main className="workspace">
       <aside className="workspace-sidebar">
-        <Link className="wordmark" href="/" aria-label="NMCTV home">
+        <Link className="wordmark" href="/" aria-label={t("nav.home")}>
           <span className="brand-mark" aria-hidden="true"><span /></span>
           <span>NMCTV</span>
         </Link>
@@ -333,10 +333,10 @@ export default function WorkspaceClient({
         </nav>
         <div className="sidebar-bottom">
           <span className="connection-indicator">
-            <i aria-hidden="true" />{enabledSources} {locale === "cs" ? "aktivních zdrojů" : "active sources"}
+            <i aria-hidden="true" />{t("workspace.activeSources").replace("{count}", String(enabledSources))}
           </span>
           <span className="connection-indicator">
-            <i aria-hidden="true" />{locale === "cs" ? "Importovaných kanálů" : "Imported channels"}: {totalImportedChannels}
+            <i aria-hidden="true" />{t("workspace.importedChannels").replace("{count}", String(totalImportedChannels))}
           </span>
           <Link className="sidebar-back" href="/">← {locale === "cs" ? "Zpět na NMCTV" : "Back to NMCTV"}</Link>
         </div>
@@ -595,7 +595,7 @@ export default function WorkspaceClient({
             <div className="source-heading">
               <div>
                 <p className="eyebrow">{t("live.imported")}</p>
-                <h2>Live TV</h2>
+                <h2>{t("workspace.liveTv")}</h2>
               </div>
               <span className="muted-count">{t("live.shownTotal").replace("{shown}", String(filteredChannels.length)).replace("{total}", String(totalImportedChannels))}</span>
             </div>
@@ -670,7 +670,7 @@ export default function WorkspaceClient({
         )}
 
         <footer className="workspace-footer">
-          <span>NMCTV · WEB PLATFORM</span>
+          <span>NMCTV · {t("workspace.platform")}</span>
           <span>{t("footer.sources").replace("{count}", String(enabledSources))} · {t("footer.channels").replace("{count}", String(totalImportedChannels))}</span>
         </footer>
       </section>
