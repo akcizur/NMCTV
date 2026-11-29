@@ -837,7 +837,7 @@ export default function WorkspaceClient({
             <div className="source-heading">
               <div>
                 <p className="eyebrow">{t("workspace.library")}</p>
-                <h2>{t("library.emptyTitle").replace(" is empty.", "")}</h2>
+                <h2>{t("workspace.library")}</h2>
               </div>
               <span className="muted-count">{t("catalogue.shown").replace("{shown}", String(libraryItems.length)).replace("{total}", String(libraryTotal))}</span>
             </div>
