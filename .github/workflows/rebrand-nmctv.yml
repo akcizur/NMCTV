@@ -71,6 +71,14 @@ jobs:
               'rootProject.name = "Nuvio"',
               'rootProject.name = "NMCTV"',
           )
+          # CI runners already provide JDK 21. The upstream Foojay settings plugin
+          # is only needed to auto-download missing toolchains; this project sets JVM
+          # bytecode targets explicitly and does not declare a separate Java toolchain.
+          replace_once(
+              "settings.gradle.kts",
+              'plugins {\n    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"\n}\n\n',
+              "",
+          )
 
           # Android application id and variant ids.
           android_build = read("androidApp/build.gradle.kts")
@@ -517,8 +525,11 @@ jobs:
           print(f"NMCTV patches applied. Updated {strings_changed} app name/brand resources.")
           PY
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Verify Kotlin Desktop compilation
-        run: ./gradlew --no-daemon :composeApp:compileKotlinDesktop
+        run: ./gradlew --no-daemon --refresh-dependencies :composeApp:compileKotlinDesktop
 
       - name: Commit and push NMCTV development branch
         env:
