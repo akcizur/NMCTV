@@ -28,7 +28,9 @@ For frontend-only development:
 
 The web interface is available in English and Czech. It uses a saved EN/CZ
 language choice and can select a first language from the browser preferences.
-More details are in web/README.md (Czech guide: web/README.cs.md).
+The common Compose UI, Android app label, iOS SwiftUI shell and downloads widget
+also include Czech resources. More details are in web/README.md
+(Czech guide: web/README.cs.md).
 
 NMCTV includes email/password registration, secure session cookies, encrypted
 M3U/Xtream source management, channel synchronisation and an XMLTV programme
