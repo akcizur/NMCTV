@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   }>(
     "SELECT item.id, item.source_id, source.display_name AS source_name, item.media_type, " +
     "item.title, item.category_name, item.poster_url, item.overview, item.release_year, " +
-    "item.rating::text AS rating, item.is_available, count(*) OVER()::text AS total_count " +
+    "item.rating::text AS rating, (item.is_available AND source.enabled) AS is_available, count(*) OVER()::text AS total_count " +
     "FROM library_entries AS entry " +
     "JOIN media_items AS item ON item.id = entry.media_item_id " +
     "JOIN media_sources AS source ON source.id = item.source_id " +
