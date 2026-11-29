@@ -15,6 +15,10 @@ ALTER TABLE media_items
   ADD COLUMN IF NOT EXISTS is_available BOOLEAN NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
 
+CREATE UNIQUE INDEX IF NOT EXISTS media_items_legacy_identity_idx
+  ON media_items(provider_key, external_id)
+  WHERE source_id IS NULL;
+
 CREATE UNIQUE INDEX IF NOT EXISTS media_items_source_identity_idx
   ON media_items(source_id, provider_key, external_id, media_type);
 
