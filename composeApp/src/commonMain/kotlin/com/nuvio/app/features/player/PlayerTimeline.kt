@@ -108,7 +108,7 @@ internal fun PlayerTimelineDetails(
 }
 
 @Composable
-private fun PlayerLiveEpgDetails(
+internal fun PlayerLiveEpgDetails(
     snapshot: PlayerLiveEpgSnapshot,
     metrics: PlayerLayoutMetrics,
 ) {
