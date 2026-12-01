@@ -307,6 +307,60 @@ class MetaDetailsParserTest {
         assertEquals("https://img/landscape.jpg", result.background)
     }
 
+    @Test
+    fun `parse preserves XMLTV programme start and end timestamps`() {
+        val result = MetaDetailsParser.parse(
+            """
+            {
+              "meta": {
+                "id": "iptvb:cz:channel-1",
+                "type": "tv",
+                "name": "ČT 1",
+                "videos": [
+                  {
+                    "id": "programme-1",
+                    "title": "Zprávy",
+                    "released": "2026-12-01T10:00:00.000Z",
+                    "startTime": "2026-12-01T10:00:00.000Z",
+                    "endTime": "2026-12-01T10:30:00.000Z",
+                    "runtime": "30 min"
+                  }
+                ]
+              }
+            }
+            """.trimIndent(),
+        )
+
+        val programme = result.videos.single()
+        assertEquals("2026-12-01T10:00:00.000Z", programme.startTime)
+        assertEquals("2026-12-01T10:30:00.000Z", programme.endTime)
+    }
+
+    @Test
+    fun `parse falls back to released timestamp when startTime is missing`() {
+        val programme = MetaDetailsParser.parse(
+            """
+            {
+              "meta": {
+                "id": "iptvb:cz:channel-1",
+                "type": "tv",
+                "name": "ČT 1",
+                "videos": [
+                  {
+                    "id": "programme-1",
+                    "title": "Zprávy",
+                    "released": "2026-12-01T10:00:00.000Z"
+                  }
+                ]
+              }
+            }
+            """.trimIndent(),
+        ).videos.single()
+
+        assertEquals("2026-12-01T10:00:00.000Z", programme.startTime)
+        assertNull(programme.endTime)
+    }
+
     private fun parseEpisode(runtime: JsonElement?): MetaVideo {
         val payload = buildJsonObject {
             put("id", "show")
