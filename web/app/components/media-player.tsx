@@ -390,7 +390,7 @@ export default function MediaPlayer({
 
       try {
         const response = await fetch(
-          `/api/guide?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
+          `/api/guide?channelId=${encodeURIComponent(resource.id)}&from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
           { cache: "no-store", signal: controller.signal },
         );
         if (!response.ok) throw new Error("Programme guide request failed.");
