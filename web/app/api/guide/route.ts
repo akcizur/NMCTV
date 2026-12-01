@@ -12,6 +12,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const fromValue = url.searchParams.get("from");
   const toValue = url.searchParams.get("to");
+  const channelId = (url.searchParams.get("channelId") ?? "").trim();
   const from = fromValue ? new Date(fromValue) : new Date();
   const to = toValue ? new Date(toValue) : new Date(from.getTime() + 24 * 60 * 60 * 1000);
 
@@ -46,8 +47,9 @@ export async function GET(request: Request) {
     "JOIN workspace_memberships AS membership ON membership.workspace_id = source.workspace_id " +
     "WHERE membership.user_id = $1 AND source.enabled = true " +
     "AND programme.starts_at < $3 AND programme.ends_at > $2 " +
+    "AND ($4 = '' OR channel.id = $4) " +
     "ORDER BY channel.group_title, channel.title, programme.starts_at LIMIT 5000",
-    [user.id, from.toISOString(), to.toISOString()],
+    [user.id, from.toISOString(), to.toISOString(), channelId],
   );
 
   const programmes: MediaGuideProgramme[] = result.rows.map((row) => ({
