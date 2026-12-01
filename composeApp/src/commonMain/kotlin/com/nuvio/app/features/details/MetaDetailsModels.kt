@@ -91,6 +91,9 @@ data class MetaVideo(
     val id: String,
     val title: String,
     val released: String? = null,
+    /** XMLTV start/end timestamps used by Live TV now/next overlays. */
+    val startTime: String? = null,
+    val endTime: String? = null,
     val available: Boolean = true,
     val thumbnail: String? = null,
     val seasonPoster: String? = null,
