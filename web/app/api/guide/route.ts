@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     "JOIN workspace_memberships AS membership ON membership.workspace_id = source.workspace_id " +
     "WHERE membership.user_id = $1 AND source.enabled = true " +
     "AND programme.starts_at < $3 AND programme.ends_at > $2 " +
-    "AND ($4 = '' OR channel.id = $4) " +
+    "AND ($4 = '' OR channel.id::text = $4) " +
     "ORDER BY channel.group_title, channel.title, programme.starts_at LIMIT 5000",
     [user.id, from.toISOString(), to.toISOString(), channelId],
   );
