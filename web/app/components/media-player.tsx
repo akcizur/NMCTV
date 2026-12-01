@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { useI18n } from "@/src/lib/i18n";
 
@@ -24,6 +24,23 @@ type WatchProgressResponse = {
   } | null;
 };
 
+type PlaybackGuideProgramme = {
+  channelId: string;
+  title: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+};
+
+function formatGuideTime(value: string, locale: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 const PROGRESS_SAVE_INTERVAL_SECONDS = 15;
 const RESUME_MIN_SECONDS = 15;
 
@@ -34,11 +51,14 @@ export default function MediaPlayer({
   resource: PlaybackSelection;
   onClose: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const saveProgressRef = useRef<() => Promise<void>>(async () => undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [guideProgrammes, setGuideProgrammes] = useState<PlaybackGuideProgramme[]>([]);
+  const [guideNowMs, setGuideNowMs] = useState(() => Date.now());
+  const [guideLoaded, setGuideLoaded] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -352,6 +372,85 @@ export default function MediaPlayer({
     };
   }, [resource.kind, resource.id, t]);
 
+  useEffect(() => {
+    setGuideProgrammes([]);
+    setGuideLoaded(false);
+    setGuideNowMs(Date.now());
+    if (resource.kind !== "channel") return;
+
+    let disposed = false;
+    let activeController: AbortController | null = null;
+
+    const loadGuide = async () => {
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+      const from = new Date();
+      const to = new Date(from.getTime() + 24 * 60 * 60 * 1000);
+
+      try {
+        const response = await fetch(
+          `/api/guide?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
+          { cache: "no-store", signal: controller.signal },
+        );
+        if (!response.ok) throw new Error("Programme guide request failed.");
+        const result = await response.json() as { programmes?: PlaybackGuideProgramme[] };
+        if (disposed || controller.signal.aborted) return;
+
+        const programmes = Array.isArray(result.programmes) ? result.programmes : [];
+        setGuideProgrammes(
+          programmes
+            .filter((programme) => programme.channelId === resource.id)
+            .sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt)),
+        );
+        setGuideLoaded(true);
+      } catch {
+        if (!disposed && !controller.signal.aborted) setGuideLoaded(true);
+      }
+    };
+
+    void loadGuide();
+    const refreshTimer = window.setInterval(() => {
+      void loadGuide();
+    }, 10 * 60 * 1000);
+    const clockTimer = window.setInterval(() => setGuideNowMs(Date.now()), 15 * 1000);
+
+    return () => {
+      disposed = true;
+      activeController?.abort();
+      window.clearInterval(refreshTimer);
+      window.clearInterval(clockTimer);
+    };
+  }, [resource.kind, resource.id]);
+
+  const liveGuide = useMemo(() => {
+    const programmes = guideProgrammes
+      .map((programme) => ({
+        programme,
+        startMs: Date.parse(programme.startsAt),
+        endMs: Date.parse(programme.endsAt),
+      }))
+      .filter(({ startMs, endMs }) =>
+        Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+      )
+      .sort((left, right) => left.startMs - right.startMs);
+
+    const current = programmes.find(({ startMs, endMs }) =>
+      guideNowMs >= startMs && guideNowMs < endMs
+    );
+    const next = current
+      ? programmes.find(({ startMs }) => startMs >= current.endMs)
+      : programmes.find(({ startMs }) => startMs > guideNowMs);
+
+    return {
+      current: current?.programme ?? null,
+      next: next?.programme ?? null,
+      progress: current
+        ? Math.min(1, Math.max(0, (guideNowMs - current.startMs) / (current.endMs - current.startMs)))
+        : null,
+    };
+  }, [guideProgrammes, guideNowMs]);
+
   const requestClose = () => {
     void (async () => {
       await saveProgressRef.current();
@@ -418,6 +517,43 @@ export default function MediaPlayer({
             </div>
           )}
         </div>
+        {resource.kind === "channel" && (
+          <section className="player-epg" aria-label={t("workspace.liveTvDetail")} aria-live="polite">
+            {liveGuide.current ? (
+              <div className="player-epg-current">
+                <div className="player-epg-line">
+                  <span className="player-epg-tag">{t("live.now")}</span>
+                  <strong>{liveGuide.current.title}</strong>
+                  <time>
+                    {formatGuideTime(liveGuide.current.startsAt, locale)}
+                    {" – "}
+                    {formatGuideTime(liveGuide.current.endsAt, locale)}
+                  </time>
+                </div>
+                {liveGuide.progress !== null && (
+                  <div className="player-epg-track" aria-label={t("live.now")}>
+                    <span style={{ width: `${liveGuide.progress * 100}%` }} />
+                  </div>
+                )}
+                {liveGuide.current.description && (
+                  <p>{liveGuide.current.description}</p>
+                )}
+              </div>
+            ) : null}
+            {liveGuide.next && (
+              <div className="player-epg-line player-epg-next">
+                <span className="player-epg-tag">{t("live.next")}</span>
+                <strong>{liveGuide.next.title}</strong>
+                <time>{formatGuideTime(liveGuide.next.startsAt, locale)}</time>
+              </div>
+            )}
+            {!liveGuide.current && !liveGuide.next && (
+              <p className="player-epg-empty">
+                {guideLoaded ? t("live.unavailable") : t("player.loading")}
+              </p>
+            )}
+          </section>
+        )}
       </section>
     </div>
   );
