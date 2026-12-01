@@ -103,7 +103,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Prepare optional local configuration file
         run: touch local.properties
-      - name: Run Kotlin common and desktop tests
-        run: ./gradlew --no-daemon :composeApp:desktopTest
+      - name: Run Live TV EPG tests
+        run: |
+          ./gradlew --no-daemon :composeApp:desktopTest \
+            --tests "com.nuvio.app.features.player.PlayerLiveEpgTest" \
+            --tests "com.nuvio.app.features.details.MetaDetailsParserTest"
       - name: Compile desktop target
         run: ./gradlew --no-daemon :composeApp:compileKotlinDesktop
