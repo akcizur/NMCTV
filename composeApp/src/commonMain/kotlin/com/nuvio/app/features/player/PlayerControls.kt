@@ -321,6 +321,7 @@ internal fun PlayerControlsShell(
                     onEpisodesClick = onEpisodesClick,
                     chapters = chapters,
                     onChaptersClick = onChaptersClick,
+                    liveEpg = liveEpg,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -697,6 +698,7 @@ private fun ProgressControls(
     onEpisodesClick: (() -> Unit)? = null,
     chapters: List<PlayerChapter> = emptyList(),
     onChaptersClick: (() -> Unit)? = null,
+    liveEpg: PlayerLiveEpgSnapshot? = null,
     modifier: Modifier = Modifier,
 ) {
     val aspectRatioPainter = appIconPainter(AppIconResource.PlayerAspectRatio)
@@ -706,6 +708,9 @@ private fun ProgressControls(
     val episodesPainter = appIconPainter(AppIconResource.PlayerEpisodes)
 
     Column(modifier = modifier) {
+        liveEpg?.let { snapshot ->
+            PlayerLiveEpgDetails(snapshot = snapshot, metrics = metrics)
+        }
         PlayerChapterTitle(
             chapters = chapters,
             positionMs = displayedPositionMs,
