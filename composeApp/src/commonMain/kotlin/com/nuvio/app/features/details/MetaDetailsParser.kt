@@ -243,6 +243,8 @@ internal object MetaDetailsParser {
                 id = id,
                 title = title,
                 released = video.string("released"),
+                startTime = video.string("startTime") ?: video.string("start_time") ?: video.string("released"),
+                endTime = video.string("endTime") ?: video.string("end_time"),
                 available = video.boolean("available") ?: true,
                 thumbnail = video.string("thumbnail"),
                 seasonPoster = video.string("seasonPoster") ?: video.string("season_poster_path"),
