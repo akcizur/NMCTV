@@ -100,6 +100,7 @@ internal fun PlayerControlsShell(
     showRemainingTime: Boolean = false,
     onRuntimeClick: () -> Unit = {},
     releaseInfo: String? = null,
+    liveEpg: PlayerLiveEpgSnapshot? = null,
     badges: List<StreamBadge> = emptyList(),
     hideDetails: Boolean = false,
     onNextEpisodeClick: (() -> Unit)? = null,
@@ -345,6 +346,7 @@ internal fun PlayerControlsShell(
                             releaseInfo = releaseInfo,
                             metrics = metrics,
                             badges = badges,
+                            liveEpg = liveEpg,
                         )
                     }
                     PlayerChapterTitle(chapters = chapters, positionMs = displayedPositionMs)
