@@ -549,7 +549,7 @@ export default function MediaPlayer({
             )}
             {!liveGuide.current && !liveGuide.next && (
               <p className="player-epg-empty">
-                {guideLoaded ? t("live.unavailable") : t("player.loading")}
+                {guideLoaded ? t("live.unavailable") : t("live.guideLoading")}
               </p>
             )}
           </section>
