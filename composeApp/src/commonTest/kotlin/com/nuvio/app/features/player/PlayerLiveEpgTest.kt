@@ -6,7 +6,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class PlayerLiveEpgTest {
     @Test
@@ -87,7 +86,7 @@ class PlayerLiveEpgTest {
     }
 
     @Test
-    fun `programme without end time uses its runtime when available`() {
+    fun `programme without explicit end time is not treated as live EPG`() {
         val result = resolvePlayerLiveEpg(
             listOf(
                 MetaVideo(
@@ -100,7 +99,6 @@ class PlayerLiveEpgTest {
             parseEpisodeReleaseEpochMs("2026-12-01T09:15:00Z")!!,
         )
 
-        assertEquals("Live", result?.current?.title)
-        assertTrue((result?.currentProgress ?: 0f) > 0.49f)
+        assertNull(result)
     }
 }
