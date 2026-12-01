@@ -552,3 +552,90 @@ h1, h2, h3, p { margin-top: 0; }
 @media (prefers-reduced-motion:reduce) {
   .continue-progress-track span { transition:none; }
 }
+
+
+/* Live TV programme guide inside the player */
+.player-epg {
+  display:grid;
+  gap:11px;
+  padding:15px 18px 17px;
+  border-top:1px solid rgba(255,255,255,.09);
+  background:linear-gradient(180deg, #0c0e12 0%, #080a0d 100%);
+}
+.player-epg-current { display:grid; gap:8px; min-width:0; }
+.player-epg-line {
+  display:grid;
+  grid-template-columns:52px minmax(0,1fr) auto;
+  align-items:center;
+  gap:11px;
+  min-width:0;
+}
+.player-epg-tag {
+  display:inline-flex;
+  width:max-content;
+  min-height:24px;
+  align-items:center;
+  justify-content:center;
+  padding:0 9px;
+  border:1px solid rgba(255,255,255,.16);
+  border-radius:var(--pill);
+  color:#e7e9ed;
+  font-size:8px;
+  font-weight:750;
+  letter-spacing:.13em;
+}
+.player-epg-line strong {
+  min-width:0;
+  overflow:hidden;
+  color:#f0f1f3;
+  font-size:12px;
+  font-weight:550;
+  letter-spacing:-.015em;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.player-epg-line time {
+  color:#939aa5;
+  font-size:10px;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.player-epg-track {
+  height:3px;
+  overflow:hidden;
+  border-radius:var(--pill);
+  background:rgba(255,255,255,.13);
+}
+.player-epg-track span {
+  display:block;
+  height:100%;
+  border-radius:var(--pill);
+  background:#e9ebef;
+  transition:width .25s linear;
+}
+.player-epg-current > p {
+  max-width:860px;
+  margin:0;
+  overflow:hidden;
+  color:#858c97;
+  font-size:10px;
+  line-height:1.55;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.player-epg-next { opacity:.78; }
+.player-epg-empty {
+  margin:0;
+  color:#858c97;
+  font-size:10px;
+  line-height:1.5;
+}
+@media (max-width:760px) {
+  .player-epg { gap:9px; padding:12px 14px 14px; }
+  .player-epg-line { grid-template-columns:46px minmax(0,1fr) auto; gap:8px; }
+  .player-epg-line strong { font-size:11px; }
+  .player-epg-line time { font-size:9px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .player-epg-track span { transition:none; }
+}
