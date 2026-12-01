@@ -103,6 +103,22 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                 playerMetaVideos = meta.videos
             }
         }
+
+        val isLiveTv = parentMetaType.equals("tv", ignoreCase = true) ||
+            parentMetaType.equals("channel", ignoreCase = true)
+        if (isLiveTv) {
+            while (true) {
+                delay(10 * 60 * 1_000L)
+                MetaDetailsRepository.fetch(
+                    type = parentMetaType,
+                    id = parentMetaId,
+                    forceRefresh = true,
+                )?.let { refreshedMeta ->
+                    playerMeta = refreshedMeta
+                    playerMetaVideos = refreshedMeta.videos
+                }
+            }
+        }
     }
 
     LaunchedEffect(metaUiState.meta, parentMetaType, parentMetaId) {
