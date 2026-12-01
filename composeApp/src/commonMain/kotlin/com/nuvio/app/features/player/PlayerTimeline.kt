@@ -2,11 +2,14 @@ package com.nuvio.app.features.player
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,11 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.format.formatLocalTime
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.nuvioTypeScale
@@ -57,6 +63,7 @@ internal fun PlayerTimelineDetails(
     releaseInfo: String?,
     metrics: PlayerLayoutMetrics,
     badges: List<StreamBadge> = emptyList(),
+    liveEpg: PlayerLiveEpgSnapshot? = null,
 ) {
     val typeScale = MaterialTheme.nuvioTypeScale
     Column(Modifier.padding(horizontal = PlayerTimelineContentInset)) {
@@ -94,7 +101,105 @@ internal fun PlayerTimelineDetails(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        liveEpg?.let { snapshot ->
+            PlayerLiveEpgDetails(snapshot = snapshot, metrics = metrics)
+        }
     }
+}
+
+@Composable
+private fun PlayerLiveEpgDetails(
+    snapshot: PlayerLiveEpgSnapshot,
+    metrics: PlayerLayoutMetrics,
+) {
+    val typeScale = MaterialTheme.nuvioTypeScale
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        snapshot.current?.let { current ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LiveEpgTag(label = "NOW")
+                Text(
+                    text = current.title,
+                    style = typeScale.bodyMd.copy(
+                        fontSize = metrics.episodeInfoSize,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "${formatLocalTime(current.startEpochMs)} – ${formatLocalTime(current.endEpochMs)}",
+                    style = typeScale.labelSm.copy(fontSize = metrics.metadataSize),
+                    color = Color.White.copy(alpha = 0.68f),
+                    maxLines = 1,
+                )
+            }
+            snapshot.currentProgress?.let { progress ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.2f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.9f)),
+                    )
+                }
+            }
+        }
+        snapshot.next?.let { next ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LiveEpgTag(label = "NEXT")
+                Text(
+                    text = next.title,
+                    style = typeScale.bodyMd.copy(fontSize = metrics.episodeInfoSize),
+                    color = Color.White.copy(alpha = 0.84f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = formatLocalTime(next.startEpochMs),
+                    style = typeScale.labelSm.copy(fontSize = metrics.metadataSize),
+                    color = Color.White.copy(alpha = 0.58f),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveEpgTag(label: String) {
+    Text(
+        text = label,
+        style = MaterialTheme.nuvioTypeScale.labelSm.copy(fontWeight = FontWeight.Bold),
+        color = Color.White.copy(alpha = 0.9f),
+        maxLines = 1,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.15f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
