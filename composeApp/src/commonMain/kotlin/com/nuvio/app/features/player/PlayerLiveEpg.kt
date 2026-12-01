@@ -32,7 +32,6 @@ internal fun resolvePlayerLiveEpg(
         val start = parseEpisodeReleaseEpochMs(video.startTime ?: video.released)
             ?: return@mapNotNull null
         val end = parseEpisodeReleaseEpochMs(video.endTime)
-            ?: video.runtime?.takeIf { it > 0 }?.let { start + it * 60_000L }
             ?: return@mapNotNull null
         if (end <= start) return@mapNotNull null
 
