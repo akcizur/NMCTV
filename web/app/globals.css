@@ -565,7 +565,7 @@ h1, h2, h3, p { margin-top: 0; }
 .player-epg-current { display:grid; gap:8px; min-width:0; }
 .player-epg-line {
   display:grid;
-  grid-template-columns:52px minmax(0,1fr) auto;
+  grid-template-columns:max-content minmax(0,1fr) auto;
   align-items:center;
   gap:11px;
   min-width:0;
@@ -632,7 +632,7 @@ h1, h2, h3, p { margin-top: 0; }
 }
 @media (max-width:760px) {
   .player-epg { gap:9px; padding:12px 14px 14px; }
-  .player-epg-line { grid-template-columns:46px minmax(0,1fr) auto; gap:8px; }
+  .player-epg-line { grid-template-columns:max-content minmax(0,1fr) auto; gap:8px; }
   .player-epg-line strong { font-size:11px; }
   .player-epg-line time { font-size:9px; }
 }
