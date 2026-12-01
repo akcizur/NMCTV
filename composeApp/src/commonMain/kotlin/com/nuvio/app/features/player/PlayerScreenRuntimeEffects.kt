@@ -97,16 +97,20 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     LaunchedEffect(parentMetaType, parentMetaId) {
         playerMeta = MetaDetailsRepository.peek(parentMetaType, parentMetaId)
         playerMetaVideos = playerMeta?.videos.orEmpty()
-        if (playerMetaVideos.isEmpty()) {
-            MetaDetailsRepository.fetch(parentMetaType, parentMetaId)?.let { meta ->
-                playerMeta = meta
-                playerMetaVideos = meta.videos
-            }
-        }
 
         val isLiveTv = parentMetaType.equals("tv", ignoreCase = true) ||
             parentMetaType.equals("channel", ignoreCase = true)
         if (isLiveTv) {
+            // Refresh immediately so the OSD never starts from an old cached day guide.
+            MetaDetailsRepository.fetch(
+                type = parentMetaType,
+                id = parentMetaId,
+                forceRefresh = true,
+            )?.let { refreshedMeta ->
+                playerMeta = refreshedMeta
+                playerMetaVideos = refreshedMeta.videos
+            }
+
             while (true) {
                 delay(10 * 60 * 1_000L)
                 MetaDetailsRepository.fetch(
@@ -117,6 +121,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                     playerMeta = refreshedMeta
                     playerMetaVideos = refreshedMeta.videos
                 }
+            }
+        } else if (playerMetaVideos.isEmpty()) {
+            MetaDetailsRepository.fetch(parentMetaType, parentMetaId)?.let { meta ->
+                playerMeta = meta
+                playerMetaVideos = meta.videos
             }
         }
     }
