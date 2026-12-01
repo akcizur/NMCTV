@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.format.formatLocalTime
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.ui.AppPresenceState
@@ -29,6 +30,7 @@ import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,6 +60,7 @@ import com.nuvio.app.features.player.skip.internalSkipAction
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.isIos
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -775,6 +778,30 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     val partyState by PartyRepository.state.collectAsStateWithLifecycle()
     val partyActive = partyState.party != null
     val playerBadges = if (isDesktop) emptyList() else rememberPlayerBadges()
+    var liveEpgNowEpochMs by remember(parentMetaType, parentMetaId) {
+        mutableStateOf(EpisodeReleaseDatePlatform.nowEpochMs())
+    }
+    LaunchedEffect(parentMetaType, parentMetaId, playerMetaVideos) {
+        while (true) {
+            liveEpgNowEpochMs = EpisodeReleaseDatePlatform.nowEpochMs()
+            delay(15_000L)
+        }
+    }
+    val liveEpg = remember(
+        parentMetaType,
+        activeSeasonNumber,
+        activeEpisodeNumber,
+        playerMetaVideos,
+        liveEpgNowEpochMs,
+    ) {
+        val isLiveTv = parentMetaType.equals("tv", ignoreCase = true) ||
+            parentMetaType.equals("channel", ignoreCase = true)
+        if (isLiveTv && activeSeasonNumber == null && activeEpisodeNumber == null) {
+            resolvePlayerLiveEpg(playerMetaVideos, liveEpgNowEpochMs)
+        } else {
+            null
+        }
+    }
     LaunchedEffect(folded) {
         if (folded) {
             controlsVisible = true
@@ -803,6 +830,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             showRemainingTime = showRemainingTime,
             onRuntimeClick = { showRemainingTime = !showRemainingTime },
             releaseInfo = metaUiState.meta?.takeIf { it.id == parentMetaId }?.releaseInfo,
+            liveEpg = liveEpg,
             badges = playerBadges,
             hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
             onNextEpisodeClick = if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
