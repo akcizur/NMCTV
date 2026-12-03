@@ -5,6 +5,8 @@ import kotlinx.serialization.json.JsonObject
 internal expect object ThemeSettingsStorage {
     fun loadSelectedTheme(): String?
     fun saveSelectedTheme(themeName: String)
+    fun loadAppearanceMode(): String?
+    fun saveAppearanceMode(mode: String)
     fun loadCustomThemeColors(): String?
     fun saveCustomThemeColors(colors: String)
     fun loadAmoledEnabled(): Boolean?
