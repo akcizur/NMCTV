@@ -36,7 +36,6 @@ fun FilteredCatalogScreen(
         HomeRepository.refresh(AddonRepository.uiState.value.addons.enabledAddons())
     }
     val homeState by HomeRepository.uiState.collectAsStateWithLifecycle()
-    val addonState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val sections = remember(homeState.sections, group) {
         homeState.sections.filter { section ->
             val type = section.target.contentType.trim().lowercase()
@@ -70,7 +69,7 @@ fun FilteredCatalogScreen(
                     )
                 }
             }
-            homeState.isLoading || addonState.isLoading -> item(key = "filtered_catalog_loading") {
+            homeState.isLoading -> item(key = "filtered_catalog_loading") {
                 Text(title, modifier = Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> item(key = "filtered_catalog_empty_${group}") {

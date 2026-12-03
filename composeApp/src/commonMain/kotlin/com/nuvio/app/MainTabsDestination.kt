@@ -57,6 +57,10 @@ import dev.chrisbanes.haze.rememberHazeState
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
+import nuvio.composeapp.generated.resources.compose_nav_movies
+import nuvio.composeapp.generated.resources.compose_nav_series
+import nuvio.composeapp.generated.resources.compose_nav_tv
+import nuvio.composeapp.generated.resources.compose_nav_nmctv
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.compose_nav_settings
