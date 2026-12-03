@@ -369,17 +369,19 @@ internal fun defaultNuvioThemeTokens(
     palette: ThemeColorPalette,
     amoled: Boolean,
     colorScheme: ColorScheme?,
+    darkTheme: Boolean = true,
 ): NuvioThemeTokens {
-    val background = if (amoled) Color.Black else palette.background
-    val textPrimary = Color(0xFFF5F7F8)
-    val textSecondary = Color(0xFFB8BEC5)
-    val textMuted = Color(0xFF969CA3)
+    val background = if (amoled && darkTheme) Color.Black else palette.background
+    val textPrimary = if (darkTheme) Color(0xFFF5F7F8) else Color(0xFF171B22)
+    val textSecondary = if (darkTheme) Color(0xFFB8BEC5) else Color(0xFF4E5661)
+    val textMuted = if (darkTheme) Color(0xFF969CA3) else Color(0xFF68717D)
     val surface = palette.backgroundElevated
     val surfaceCard = palette.backgroundCard
     val accent = palette.secondary
     val accentStrong = palette.secondaryVariant
-    val borderSubtle = Color(0xFF252A2A).copy(alpha = 0.55f)
-    val borderDefault = Color(0xFF252A2A)
+    val borderSubtle = (if (darkTheme) Color(0xFF252A2A) else Color(0xFFD8DDE4)).copy(alpha = 0.65f)
+    val borderDefault = if (darkTheme) Color(0xFF252A2A) else Color(0xFFD0D6DE)
+    val borderStrong = if (darkTheme) Color(0xFF3A4040) else Color(0xFFB9C1CB)
     val overlayScrim = Color.Black.copy(alpha = NuvioTokens.Opacity.overlayMedium)
 
     return NuvioThemeTokens(
@@ -405,28 +407,28 @@ internal fun defaultNuvioThemeTokens(
             focusBackground = palette.focusBackground,
             borderSubtle = borderSubtle,
             borderDefault = borderDefault,
-            borderStrong = Color(0xFF3A4040),
+            borderStrong = borderStrong,
             borderFocus = palette.focusRing,
             borderSelected = accent.copy(alpha = NuvioTokens.Opacity.strong),
-            success = Color(0xFF66BB6A),
-            warning = Color(0xFFFFC857),
+            success = if (darkTheme) Color(0xFF66BB6A) else Color(0xFF287D36),
+            warning = if (darkTheme) Color(0xFFFFC857) else Color(0xFF855E00),
             danger = colorScheme?.error ?: Color(0xFFE36A8A),
-            info = Color(0xFF42A5F5),
+            info = if (darkTheme) Color(0xFF42A5F5) else Color(0xFF1565C0),
             neutral = textMuted,
             overlayScrim = overlayScrim,
-            overlayHover = Color.White.copy(alpha = NuvioTokens.Opacity.hover),
-            overlayPressed = Color.White.copy(alpha = NuvioTokens.Opacity.pressed),
-            overlaySelected = Color.White.copy(alpha = NuvioTokens.Opacity.selected),
+            overlayHover = (if (darkTheme) Color.White else Color.Black).copy(alpha = NuvioTokens.Opacity.hover),
+            overlayPressed = (if (darkTheme) Color.White else Color.Black).copy(alpha = NuvioTokens.Opacity.pressed),
+            overlaySelected = (if (darkTheme) Color.White else Color.Black).copy(alpha = NuvioTokens.Opacity.selected),
             overlayDisabled = Color.Black.copy(alpha = NuvioTokens.Opacity.disabled),
-            shimmer = Color.White.copy(alpha = 0.10f),
-            skeleton = Color.White.copy(alpha = 0.06f),
+            shimmer = (if (darkTheme) Color.White else Color.Black).copy(alpha = 0.08f),
+            skeleton = (if (darkTheme) Color.White else Color.Black).copy(alpha = 0.055f),
             playerControlsBackground = Color.Black.copy(alpha = 0.72f),
             playerControlsForeground = Color.White,
             playerTimelineTrack = Color.White.copy(alpha = 0.30f),
             playerTimelineFill = accent,
             playerSubtitlePreview = Color.Black.copy(alpha = 0.55f),
             playerBuffering = accent,
-            parentalGuide = Color(0xFF5D1F1F),
+            parentalGuide = if (darkTheme) Color(0xFF5D1F1F) else Color(0xFFF8E3E3),
         ),
         spacing = NuvioSpacingTokens(
             screenHorizontal = NuvioTokens.Space.s16,
