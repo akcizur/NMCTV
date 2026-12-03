@@ -1,6 +1,6 @@
-# NMCTV Web
+# Czumio Web
 
-Hlavním produktem NMCTV je webová SaaS aplikace postavená na Next.js, Reactu
+Hlavním produktem Czumio je webová SaaS aplikace postavená na Next.js, Reactu
 a TypeScriptu. Zdrojové kódy, API routy, PostgreSQL schéma i konfigurace
 nasazení jsou součástí tohoto repozitáře.
 
@@ -10,7 +10,7 @@ Požadavky: Node.js 26 LTS, npm a Docker Compose.
 
 1. Zkopírujte kořenovou šablonu prostředí: `cp .env.example .env`.
 2. Změňte lokální heslo PostgreSQL v souboru `.env`.
-3. Vygenerujte šifrovací klíč a vložte jej do `NMCTV_SECRETS_KEY`:
+3. Vygenerujte šifrovací klíč a vložte jej do `Czumio_SECRETS_KEY`:
    `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
 4. Spusťte databázi a webovou aplikaci: `docker compose up --build`.
 
@@ -41,7 +41,7 @@ použije angličtinu. Přepínač jazyka je na úvodní stránce, při přihlá�
 a uvnitř workspace. Volba se ukládá do cookie `nmctv_locale`.
 
 Nativní Compose aplikace obsahuje české překlady všech společných anglických
-textových zdrojů včetně vlastního panelu NMCTV, nastavení, přehrávače, titulků,
+textových zdrojů včetně vlastního panelu Czumio, nastavení, přehrávače, titulků,
 serverů, MDBList, hodnocení a společného sledování. Přeložen je také název
 aplikace pro Android, iOS SwiftUI obal, PIN dialog, text oprávnění pro místní
 síť a widget průběhu stahování.
@@ -60,7 +60,7 @@ počet je omezen; povolené porty jsou na seznamu, požadavky mají časový lim
 a maximální velikost odpovědi. Opatření snižují riziko SSRF a DNS rebindingu,
 ale nenahrazují síťová pravidla pro odchozí provoz v produkčním nasazení.
 
-`NMCTV_SECRETS_KEY` musí být 32bajtová hodnota zakódovaná v base64 a musí
+`Czumio_SECRETS_KEY` musí být 32bajtová hodnota zakódovaná v base64 a musí
 zůstat mimo Git a PostgreSQL. Při ztrátě klíče nebude možné uložené údaje
 poskytovatelů a adresy streamů dešifrovat. Pro každé nasazení použijte
 samostatný klíč a zahrňte jej do zabezpečeného zálohování i plánu rotace.

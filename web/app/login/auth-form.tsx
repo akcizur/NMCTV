@@ -48,7 +48,7 @@ export default function AuthForm() {
       <section className="auth-panel">
         <Link className="auth-brand" href="/" aria-label={t("nav.home")}>
           <span className="brand-mark" aria-hidden="true"><span /></span>
-          <span>NMCTV</span>
+          <span>Czumio</span>
         </Link>
 
         <p className="eyebrow">{t("auth.eyebrow")}</p>

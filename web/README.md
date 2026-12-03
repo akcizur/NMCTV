@@ -1,6 +1,6 @@
-# NMCTV Web
+# Czumio Web
 
-The primary NMCTV product is a web-first SaaS application built with Next.js,
+The primary Czumio product is a web-first SaaS application built with Next.js,
 React and TypeScript. Source code, API routes, PostgreSQL schema and deployment
 configuration live in this repository.
 
@@ -10,7 +10,7 @@ Requirements: Node.js 26 LTS, npm and Docker Compose.
 
 1. Copy the root environment template: `cp .env.example .env`.
 2. Change the local PostgreSQL password in `.env`.
-3. Generate an encryption key and put it in `NMCTV_SECRETS_KEY`:
+3. Generate an encryption key and put it in `Czumio_SECRETS_KEY`:
    `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
 4. Start the database and web application: `docker compose up --build`.
 
@@ -46,7 +46,7 @@ are allow-listed, requests time out and response sizes are capped. This is
 intended to reduce SSRF and DNS-rebinding risk; it is not a substitute for
 network-level egress controls in a public production deployment.
 
-`NMCTV_SECRETS_KEY` must be a base64-encoded 32-byte value and must be kept
+`Czumio_SECRETS_KEY` must be a base64-encoded 32-byte value and must be kept
 outside Git and PostgreSQL. Losing the key makes stored provider credentials
 and stream URLs unrecoverable. Use a unique key per deployment and include it
 in your secure backup and rotation plan.
@@ -60,7 +60,7 @@ switch is available on the landing page, sign-in page and inside the workspace.
 The selected language is stored in the `nmctv_locale` cookie.
 
 The native Compose app includes Czech resources for all common English strings,
-including the custom NMCTV screen, player, subtitle, server, party, MDBList and
+including the custom Czumio screen, player, subtitle, server, party, MDBList and
 settings resources. The Android app label, iOS SwiftUI shell, native profile PIN
 prompts, local-network permission reason and downloads Live Activity widget are
 also localised in English and Czech.

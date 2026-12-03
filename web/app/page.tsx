@@ -18,7 +18,7 @@ export default function HomePage() {
       <header className="topbar">
         <Link className="wordmark" href="/" aria-label={t("nav.home")}>
           <span className="brand-mark" aria-hidden="true"><span /></span>
-          <span>NMCTV</span>
+          <span>Czumio</span>
         </Link>
         <nav className="topnav" aria-label={t("nav.mainNavigation")}>
           <a href="#platform">{t("nav.platform")}</a>
@@ -78,7 +78,7 @@ export default function HomePage() {
       </section>
 
       <footer className="footer">
-        <span>© {new Date().getFullYear()} NMCTV</span>
+        <span>© {new Date().getFullYear()} Czumio</span>
         <span>{t("landing.openSource")}</span>
         <a href="https://github.com/akcizur/NMCTV">GitHub ↗</a>
       </footer>

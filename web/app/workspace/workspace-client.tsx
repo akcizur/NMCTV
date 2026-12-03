@@ -803,7 +803,7 @@ export default function WorkspaceClient({
       <aside className="workspace-sidebar">
         <Link className="wordmark" href="/" aria-label={t("nav.home")}>
           <span className="brand-mark" aria-hidden="true"><span /></span>
-          <span>NMCTV</span>
+          <span>Czumio</span>
         </Link>
         <p className="sidebar-label">{t("workspace.yourSpace")}</p>
         <nav className="workspace-nav" aria-label={t("workspace.sections")}>
@@ -827,7 +827,7 @@ export default function WorkspaceClient({
           <span className="connection-indicator">
             <i aria-hidden="true" />{t("workspace.importedChannels").replace("{count}", String(totalImportedChannels))}
           </span>
-          <Link className="sidebar-back" href="/">← {locale === "cs" ? "Zpět na NMCTV" : "Back to NMCTV"}</Link>
+          <Link className="sidebar-back" href="/">← {locale === "cs" ? "Zpět na Czumio" : "Back to Czumio"}</Link>
         </div>
       </aside>
 
@@ -872,7 +872,7 @@ export default function WorkspaceClient({
                 </p>
               </div>
               <div className="version-stamp">
-                <span>NMCTV</span><strong>1.0.0</strong><small>{t("workspace.platform")}</small>
+                <span>Czumio</span><strong>1.0.0</strong><small>{t("workspace.platform")}</small>
               </div>
             </section>
 
@@ -1537,7 +1537,7 @@ export default function WorkspaceClient({
         )}
 
         <footer className="workspace-footer">
-          <span>NMCTV · {t("workspace.platform")}</span>
+          <span>Czumio · {t("workspace.platform")}</span>
           <span>{t("footer.sources").replace("{count}", String(enabledSources))} · {t("footer.channels").replace("{count}", String(totalImportedChannels))}</span>
         </footer>
       </section>
