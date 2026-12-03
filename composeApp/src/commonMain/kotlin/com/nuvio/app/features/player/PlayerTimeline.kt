@@ -125,7 +125,7 @@ internal fun PlayerLiveEpgDetails(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                LiveEpgTag(label = "NOW")
+                LiveEpgTag(label = stringResource(Res.string.player_live_epg_now))
                 Text(
                     text = current.title,
                     style = typeScale.bodyMd.copy(
@@ -168,7 +168,7 @@ internal fun PlayerLiveEpgDetails(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                LiveEpgTag(label = "NEXT")
+                LiveEpgTag(label = stringResource(Res.string.player_live_epg_next))
                 Text(
                     text = next.title,
                     style = typeScale.bodyMd.copy(fontSize = metrics.episodeInfoSize),
