@@ -1,6 +1,6 @@
-# NMCTV
+# Czumio
 
-NMCTV is a web-first media SaaS platform. The online web product is the
+Czumio is a web-first media SaaS platform. The online web product is the
 primary surface; Kotlin Multiplatform clients are retained as a native
 application layer.
 
@@ -13,7 +13,7 @@ Copy the local environment template, change POSTGRES_PASSWORD and set a unique
 
     cp .env.example .env
     node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
-    # paste the generated value into NMCTV_SECRETS_KEY in .env
+    # paste the generated value into Czumio_SECRETS_KEY in .env
     docker compose up --build
 
 Open http://localhost:3000. The web service exposes /api/health and
@@ -32,7 +32,7 @@ The common Compose UI, Android app label, iOS SwiftUI shell and downloads widget
 also include Czech resources. More details are in web/README.md
 (Czech guide: web/README.cs.md).
 
-NMCTV includes email/password registration, secure session cookies, encrypted
+Czumio includes email/password registration, secure session cookies, encrypted
 M3U/Xtream source management, channel synchronisation, an XMLTV programme guide,
 Xtream movie/series catalogue import, season and episode details, a shared HLS /
 MPEG-TS / file player, a personal watchlist and per-user Continue Watching progress.
@@ -48,7 +48,7 @@ The public information and promotional site is published at https://akcizur.gith
 - web/ — Next.js, React and TypeScript SaaS application, API routes,
   PostgreSQL schema, Dockerfile and web development guide.
 - compose.yaml — local web + PostgreSQL stack.
-- composeApp/src/commonMain/kotlin/com/akcizur/nmctv/ — isolated NMCTV
+- composeApp/src/commonMain/kotlin/com/akcizur/nmctv/ — isolated Czumio
   Kotlin/Compose extension package.
 - composeApp/, androidApp/, iosApp/ — retained Kotlin Multiplatform
   and native application sources from upstream.
@@ -71,12 +71,12 @@ On Windows PowerShell, run:
 
     .\scripts\setup-remotes.ps1
 
-origin points to this NMCTV repository; upstream points to the original
+origin points to this Czumio repository; upstream points to the original
 NuvioDesktop repository. To fetch upstream changes, use git fetch upstream.
 
 ## License and attribution
 
-NMCTV is a derivative work based on NuvioMedia/NuvioDesktop.
+Czumio is a derivative work based on NuvioMedia/NuvioDesktop.
 Original upstream source, the declared MPVKit submodule and applicable
 notices are retained. The project is distributed under the GNU General
 Public License v3.0 (GPL-3.0); see LICENSE.

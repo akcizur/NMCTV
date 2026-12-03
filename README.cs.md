@@ -1,6 +1,6 @@
-# NMCTV
+# Czumio
 
-NMCTV je mediální SaaS platforma, jejímž hlavním produktem je webová aplikace.
+Czumio je mediální SaaS platforma, jejímž hlavním produktem je webová aplikace.
 Kotlin Multiplatform klienti zůstávají zachovanou vrstvou nativních aplikací.
 
 ## Rychlé spuštění — webová platforma
@@ -13,7 +13,7 @@ Zkopírujte lokální konfiguraci, změňte POSTGRES_PASSWORD a nastavte unikát
 ```bash
 cp .env.example .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
-# vygenerovanou hodnotu vložte do NMCTV_SECRETS_KEY v souboru .env
+# vygenerovanou hodnotu vložte do Czumio_SECRETS_KEY v souboru .env
 docker compose up --build
 ```
 
@@ -35,7 +35,7 @@ a jinak angličtina. Češtinu podporuje také sdílené Compose rozhraní, náz
 aplikace pro Android, iOS SwiftUI obal a widget stahování. Podrobnosti jsou
 v [web/README.md](web/README.md) a [českém webovém průvodci](web/README.cs.md).
 
-NMCTV obsahuje registraci a přihlášení e-mailem a heslem, bezpečné session
+Czumio obsahuje registraci a přihlášení e-mailem a heslem, bezpečné session
 cookies, šifrovanou správu M3U/Xtream zdrojů, synchronizaci kanálů, XMLTV
 televizní program, import Xtream katalogu včetně řad a epizod, společný
 přehrávač HLS / MPEG-TS / souborů, osobní seznam titulů a průběh sledování
@@ -52,7 +52,7 @@ Informační a propagační web je publikován na https://akcizur.github.io/NMCT
 - `web/` — SaaS aplikace v Next.js, Reactu a TypeScriptu, API, PostgreSQL schéma,
   Dockerfile a dokumentace webové aplikace.
 - `compose.yaml` — lokální stack webu a PostgreSQL.
-- `composeApp/src/commonMain/kotlin/com/akcizur/nmctv/` — oddělený NMCTV
+- `composeApp/src/commonMain/kotlin/com/akcizur/nmctv/` — oddělený Czumio
   Kotlin/Compose balíček.
 - `composeApp/`, `androidApp/`, `iosApp/` — zachované zdrojové soubory
   Kotlin Multiplatform a nativních aplikací.
@@ -83,12 +83,12 @@ Ve Windows PowerShellu:
 .\scripts\setup-remotes.ps1
 ```
 
-`origin` ukazuje na tento repozitář NMCTV; `upstream` na původní repozitář
+`origin` ukazuje na tento repozitář Czumio; `upstream` na původní repozitář
 NuvioDesktop. Aktualizace upstreamu stáhnete příkazem `git fetch upstream`.
 
 ## Licence a atribuce
 
-NMCTV je odvozené dílo založené na NuvioMedia/NuvioDesktop. Původní upstream
+Czumio je odvozené dílo založené na NuvioMedia/NuvioDesktop. Původní upstream
 zdroje, deklarovaný submodul MPVKit a příslušná oznámení zůstávají zachovány.
 Projekt je distribuován pod GNU General Public License v3.0 (GPL-3.0); viz
 soubor LICENSE.
