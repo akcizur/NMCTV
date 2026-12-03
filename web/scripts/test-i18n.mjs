@@ -60,6 +60,7 @@ for (const key of enSet) {
 }
 
 const uiFiles = [
+  "src/lib/theme.tsx",
   "app/page.tsx",
   "app/login/auth-form.tsx",
   "app/workspace/workspace-client.tsx",
@@ -212,9 +213,14 @@ for (const match of iosWidget.matchAll(/NSLocalizedString\("([^"]+)"/g)) {
 const iosInfo = await read("../iosApp/iosApp/Info.plist");
 assert.match(iosInfo, /<string>cs<\/string>/, "The iOS app must declare Czech as a supported locale.");
 const layout = await read("app/layout.tsx");
-assert.match(layout, /<html lang=\{locale\}>/, "Document language must follow the selected locale.");
+assert.match(layout, /<html lang=\{locale\} data-theme=\{theme\}>/, "Document language and theme must follow the saved preferences.");
 assert.match(layout, /LocaleProvider initialLocale=\{locale\}/, "The selected locale must be provided to the app.");
 assert.match(dictionarySource, /nmctv_locale=/, "The language preference must persist in a cookie.");
+const themeSource = await read("src/lib/theme.tsx");
+assert.match(layout, /ThemeProvider initialTheme=\{theme\}/, "The saved theme must be provided on the first render.");
+assert.match(themeSource, /nmctv_theme=/, "The appearance preference must persist in a cookie.");
+assert.match(themeSource, /aria-pressed=\{theme === "light"\}/, "The light theme state must be announced to assistive technology.");
+assert.match(themeSource, /aria-pressed=\{theme === "dark"\}/, "The dark theme state must be announced to assistive technology.");
 assert.match(dictionarySource, /aria-pressed=\{locale === "en"\}/, "The active language must be announced to assistive technology.");
 
 process.stdout.write(
