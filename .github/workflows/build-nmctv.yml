@@ -1,4 +1,4 @@
-name: Czumio full build full build
+name: Czumio full build
 
 on:
   push:

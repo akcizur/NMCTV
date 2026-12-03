@@ -595,10 +595,10 @@ internal fun TabletFloatingTopBar(
                         },
                     )
                     TabletTopPillItem(
-                        label = stringResource(Res.string.compose_nav_library),
-                        selected = selectedTab == AppScreenTab.Library,
-                        focusId = "top_nav_library",
-                        onClick = { onTabSelected(AppScreenTab.Library) },
+                        label = stringResource(Res.string.compose_nav_movies),
+                        selected = selectedTab == AppScreenTab.Movies,
+                        focusId = "top_nav_movies",
+                        onClick = { onTabSelected(AppScreenTab.Movies) },
                         labelFraction = labelFraction,
                         pillHeight = pillHeight,
                         expandedHorizontalPadding = expandedHorizontalPadding,
@@ -607,39 +607,69 @@ internal fun TabletFloatingTopBar(
                         icon = {
                             Icon(
                                 painter = painterResource(Res.drawable.sidebar_library),
-                                contentDescription = stringResource(Res.string.compose_nav_library),
+                                contentDescription = stringResource(Res.string.compose_nav_movies),
                                 modifier = Modifier.size(navIconSize),
-                                tint = if (selectedTab == AppScreenTab.Library) {
-                                    tokens.colors.textPrimary
-                                } else {
-                                    Color.White.copy(alpha = 0.70f)
-                                },
+                                tint = if (selectedTab == AppScreenTab.Movies) tokens.colors.textPrimary else Color.White.copy(alpha = 0.70f),
                             )
                         },
                     )
                     TabletTopPillItem(
-              label = "NMCTV",
-              selected = selectedTab == AppScreenTab.Nmctv,
-              focusId = "top_nav_nmctv",
-              onClick = { onTabSelected(AppScreenTab.Nmctv) },
-              labelFraction = labelFraction,
-              pillHeight = pillHeight,
-              expandedHorizontalPadding = expandedHorizontalPadding,
-              collapsedHorizontalPadding = iconCollapsedPadding,
-              textStyle = labelTextStyle,
-              icon = {
-                  Icon(
-                      imageVector = Icons.Default.Tv,
-                      contentDescription = "NMCTV",
-                      modifier = Modifier.size(navIconSize),
-                      tint = if (selectedTab == AppScreenTab.Nmctv) {
-                          tokens.colors.textPrimary
-                      } else {
-                          Color.White.copy(alpha = 0.70f)
-                      },
-                  )
-              },
-          )
+                        label = stringResource(Res.string.compose_nav_series),
+                        selected = selectedTab == AppScreenTab.Series,
+                        focusId = "top_nav_series",
+                        onClick = { onTabSelected(AppScreenTab.Series) },
+                        labelFraction = labelFraction,
+                        pillHeight = pillHeight,
+                        expandedHorizontalPadding = expandedHorizontalPadding,
+                        collapsedHorizontalPadding = iconCollapsedPadding,
+                        textStyle = labelTextStyle,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Tv,
+                                contentDescription = stringResource(Res.string.compose_nav_series),
+                                modifier = Modifier.size(navIconSize),
+                                tint = if (selectedTab == AppScreenTab.Series) tokens.colors.textPrimary else Color.White.copy(alpha = 0.70f),
+                            )
+                        },
+                    )
+                    TabletTopPillItem(
+                        label = stringResource(Res.string.compose_nav_tv),
+                        selected = selectedTab == AppScreenTab.Tv,
+                        focusId = "top_nav_tv",
+                        onClick = { onTabSelected(AppScreenTab.Tv) },
+                        labelFraction = labelFraction,
+                        pillHeight = pillHeight,
+                        expandedHorizontalPadding = expandedHorizontalPadding,
+                        collapsedHorizontalPadding = iconCollapsedPadding,
+                        textStyle = labelTextStyle,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Tv,
+                                contentDescription = stringResource(Res.string.compose_nav_tv),
+                                modifier = Modifier.size(navIconSize),
+                                tint = if (selectedTab == AppScreenTab.Tv) tokens.colors.textPrimary else Color.White.copy(alpha = 0.70f),
+                            )
+                        },
+                    )
+                    TabletTopPillItem(
+                        label = stringResource(Res.string.compose_nav_nmctv),
+                        selected = selectedTab == AppScreenTab.Nmctv,
+                        focusId = "top_nav_nmctv",
+                        onClick = { onTabSelected(AppScreenTab.Nmctv) },
+                        labelFraction = labelFraction,
+                        pillHeight = pillHeight,
+                        expandedHorizontalPadding = expandedHorizontalPadding,
+                        collapsedHorizontalPadding = iconCollapsedPadding,
+                        textStyle = labelTextStyle,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Tv,
+                                contentDescription = stringResource(Res.string.compose_nav_nmctv),
+                                modifier = Modifier.size(navIconSize),
+                                tint = if (selectedTab == AppScreenTab.Nmctv) tokens.colors.textPrimary else Color.White.copy(alpha = 0.70f),
+                            )
+                        },
+                    )
                     TabletTopPillItem(
                         label = stringResource(Res.string.compose_nav_settings),
                         selected = selectedTab == AppScreenTab.Settings,

@@ -1,4 +1,4 @@
-name: Czumio Web CI Web CI
+name: Czumio Web CI
 
 on:
   push:
