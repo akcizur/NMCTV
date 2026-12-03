@@ -82,7 +82,7 @@ internal class WindowsSystemTray(
         if (SwingUtilities.isEventDispatchThread()) {
             action()
         } else {
-            SwingUtilities.invokeLater(action)
+            SwingUtilities.invokeLater { action() }
         }
     }
 
