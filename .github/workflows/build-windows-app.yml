@@ -74,6 +74,41 @@ jobs:
           & .\gradlew.bat --no-daemon --stacktrace "-Pnuvio.webview2.dir=$env:NMCTV_WEBVIEW2_ROOT" :composeApp:packageReleaseExe :composeApp:createReleaseDistributable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Smoke-test portable EXE in tray mode
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $releaseRoot = Join-Path $env:GITHUB_WORKSPACE "composeApp/build/compose/binaries/main-release"
+          $appDir = Join-Path $releaseRoot "app/NMCTV"
+          $appExe = Join-Path $appDir "NMCTV.exe"
+          if (!(Test-Path -LiteralPath $appExe -PathType Leaf)) {
+            throw "The portable NMCTV.exe launcher was not produced."
+          }
+
+          $stdout = Join-Path $env:RUNNER_TEMP "nmctv-smoke.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "nmctv-smoke.stderr.log"
+          Set-Content -LiteralPath $stdout -Value "" -Encoding utf8
+          Set-Content -LiteralPath $stderr -Value "" -Encoding utf8
+
+          $process = Start-Process -FilePath $appExe -ArgumentList @("--tray") -WorkingDirectory $appDir -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            for ($second = 0; $second -lt 35; $second++) {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) {
+                $outText = Get-Content -LiteralPath $stdout -Raw -ErrorAction SilentlyContinue
+                $errText = Get-Content -LiteralPath $stderr -Raw -ErrorAction SilentlyContinue
+                throw "Portable NMCTV exited during tray startup (exit $($process.ExitCode)). stdout=$outText stderr=$errText"
+              }
+            }
+            Write-Host "Portable NMCTV stayed alive for 35 seconds in --tray mode."
+          }
+          finally {
+            if (!$process.HasExited) {
+              & taskkill.exe /PID $process.Id /T /F | Out-Null
+            }
+          }
+
       - name: Verify and stage Windows packages
         shell: pwsh
         run: |
@@ -98,6 +133,7 @@ jobs:
 
           $requiredNative = @(
             "native/windows/player_bridge.dll",
+            "native/windows/WebView2Loader.dll",
             "native/windows/libmpv-2.dll",
             "native/windows/nuvio_engine.dll"
           )
@@ -128,24 +164,56 @@ jobs:
           Copy-Item -LiteralPath $installer.FullName -Destination (Join-Path $outDir "NMCTV-Setup-Windows-x64.exe") -Force
           Copy-Item -Path (Join-Path $appDir "*") -Destination $portableStage -Recurse -Force
 
+          @"
+          @echo off
+          setlocal
+          cd /d "%~dp0"
+          start "" "%~dp0NMCTV.exe" --tray
+          "@ | Set-Content -LiteralPath (Join-Path $portableStage "Start-NMCTV-in-tray.cmd") -Encoding ascii
+
           $portableZip = Join-Path $outDir "NMCTV-Portable-Windows-x64.zip"
           Compress-Archive -Path (Join-Path $portableStage "*") -DestinationPath $portableZip -CompressionLevel Optimal -Force
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($portableZip)
+          try {
+            $zipEntries = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+            foreach ($entry in $zip.Entries) { [void]$zipEntries.Add($entry.FullName) }
+            $requiredEntries = @(
+              "NMCTV/NMCTV.exe",
+              "NMCTV/Start-NMCTV-in-tray.cmd",
+              "NMCTV/app/NMCTV.cfg",
+              "NMCTV/runtime/bin/server/jvm.dll"
+            )
+            $missingEntries = @($requiredEntries | Where-Object { -not $zipEntries.Contains($_) })
+            if ($missingEntries.Count -gt 0) {
+              throw "Portable ZIP is incomplete: $($missingEntries -join ', ')"
+            }
+            Write-Host "Portable ZIP structure and bundled Java runtime verified."
+          }
+          finally {
+            $zip.Dispose()
+          }
 
           @"
           NMCTV for Windows x64
 
           Installer: NMCTV-Setup-Windows-x64.exe
-          Installer: NMCTV-Setup-Windows-x64.exe
           Portable app: NMCTV-Portable-Windows-x64.zip
 
-          Install with the Setup EXE. After installation, launch NMCTV from the Start menu
-          or the NMCTV.exe file in the installed application folder.
-          For the portable edition, extract the ZIP and run NMCTV/NMCTV.exe.
-          Keep NMCTV.exe beside the app and runtime folders; it is the native launcher
-          for the complete bundled desktop application, not a one-file application.
-          The Windows host must have the Microsoft Edge WebView2 Runtime installed.
-          If missing, install the Evergreen Runtime from
-          https://developer.microsoft.com/microsoft-edge/webview2/.
+          PORTABLE:
+          Extract the complete ZIP and keep the NMCTV folder structure intact.
+          Run NMCTV/NMCTV.exe to open the app.
+          Run NMCTV/Start-NMCTV-in-tray.cmd to start directly in the notification area.
+          Closing the window or minimizing it hides NMCTV in the Windows tray.
+          Use the tray icon's Open NMCTV command to restore the window.
+          Use Exit NMCTV in the tray menu to completely quit the app.
+          Do not move NMCTV.exe away from the adjacent app and runtime folders.
+
+          The portable app includes its Java runtime and native media-player libraries.
+          Microsoft Edge WebView2 Evergreen Runtime must be installed on Windows for
+          the embedded player surface. If it is missing, install it from:
+          https://developer.microsoft.com/microsoft-edge/webview2/
           "@ | Set-Content -LiteralPath (Join-Path $outDir "README-Windows.txt") -Encoding utf8
 
           Get-ChildItem -LiteralPath $outDir -File |
