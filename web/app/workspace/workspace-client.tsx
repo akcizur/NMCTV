@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { LanguageSwitcher, localizeMessage, useI18n } from "@/src/lib/i18n";
+import { ThemeSwitcher } from "@/src/lib/theme";
 import MediaPlayer, { type PlaybackSelection } from "../components/media-player";
 import type {
   MediaCatalogueItem,
@@ -851,6 +852,7 @@ export default function WorkspaceClient({
             </label>
             <div className="workspace-account">
               <LanguageSwitcher />
+              <ThemeSwitcher />
               <span title={user.email}>{user.displayName || user.email}</span>
               <button className="pill-button pill-button-quiet logout-button" onClick={signOut} type="button">
                 {t("workspace.signOut")}
@@ -1509,11 +1511,28 @@ export default function WorkspaceClient({
             )}
           </section>
         ) : (
-          <section className="empty-workspace">
-            <p className="eyebrow">{t("empty.foundation")}</p>
-            <h2>{t("empty.settingsTitle")}</h2>
-            <p>{t("empty.settingsCopy")}</p>
-            <span className="status-line"><i aria-hidden="true" />{t("empty.pending")}</span>
+          <section className="settings-view">
+            <header className="settings-heading">
+              <p className="eyebrow">{t("settings.eyebrow")}</p>
+              <h2>{t("settings.title")}</h2>
+              <p>{t("settings.description")}</p>
+            </header>
+            <div className="settings-list">
+              <div className="settings-row">
+                <div className="settings-copy">
+                  <h3>{t("language.label")}</h3>
+                  <p>{t("settings.languageDescription")}</p>
+                </div>
+                <LanguageSwitcher />
+              </div>
+              <div className="settings-row">
+                <div className="settings-copy">
+                  <h3>{t("appearance.label")}</h3>
+                  <p>{t("settings.themeDescription")}</p>
+                </div>
+                <ThemeSwitcher />
+              </div>
+            </div>
           </section>
         )}
 
