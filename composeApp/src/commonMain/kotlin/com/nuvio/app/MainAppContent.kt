@@ -1437,7 +1437,7 @@ internal fun MainAppContent(
                     },
                     onBumperRight = {
                         if (currentRoute is TabsRoute) {
-                            val tabs = AppScreenTab.entries
+                            val tabs = AppScreenTab.primaryNavigation
                             activateTab(tabs[(selectedTab.ordinal + 1) % tabs.size])
                             true
                         } else {

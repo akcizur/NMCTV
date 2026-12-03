@@ -49,9 +49,10 @@ def make_icon(size: int, palette: str = "original", transparent: bool = False) -
 
     margin = int(n * 0.045)
     radius = int(n * 0.245)
-    background = (11, 15, 31, 255)
-    draw.rounded_rectangle((margin, margin, n - margin - 1, n - margin - 1),
-                           radius=radius, fill=background)
+    if not transparent:
+        background = (11, 15, 31, 255)
+        draw.rounded_rectangle((margin, margin, n - margin - 1, n - margin - 1),
+                               radius=radius, fill=background)
 
     # A quiet radial halo gives the mark depth without a glossy app-button look.
     halo = Image.new("RGBA", (n, n), (0, 0, 0, 0))
@@ -157,7 +158,8 @@ def main() -> None:
             try:
                 old = Image.open(path)
                 size = old.size
-                icon = make_icon(max(size), "original")
+                transparent = path.name.endswith("_foreground.webp")
+                icon = make_icon(max(size), "original", transparent=transparent)
                 icon.resize(size, Image.Resampling.LANCZOS).save(path, "WEBP", lossless=True, quality=100)
             except OSError:
                 continue
@@ -166,7 +168,8 @@ def main() -> None:
     assets = ROOT / "iosApp/iosApp/Assets.xcassets"
     if assets.exists():
         for path in assets.glob("AppIcon*.appiconset/app-icon-1024.png"):
-            theme = next((name for name in PALETTES if name.lower() in path.parent.name.lower()), "original")
+            asset_name = path.parent.name.lower().replace("_", "").replace("-", "").replace(" ", "")
+            theme = next((name for name in PALETTES if name.replace("_", "") in asset_name), "original")
             make_icon(1024, theme).save(path, "PNG")
 
     print("Czumio brand icons generated for desktop, Android, iOS and Compose resources.")

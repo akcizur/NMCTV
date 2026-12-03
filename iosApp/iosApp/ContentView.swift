@@ -331,9 +331,14 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
     case settings = "Settings"
 
     var fallbackTitle: String {
-        if self == .nmctv { return "NMCTV" }
-        if self == .tv { return "TV" }
-        return String(localized: String.LocalizationValue(rawValue))
+        let isCzech = Locale.current.languageCode == "cs"
+        switch self {
+        case .movies: return isCzech ? "Filmy" : "Movies"
+        case .series: return isCzech ? "Seriály" : "Series"
+        case .tv: return "TV"
+        case .nmctv: return "NMCTV"
+        default: return String(localized: String.LocalizationValue(rawValue))
+        }
     }
 
     static func from(kotlinName: String?) -> NuvioAppTab? {
