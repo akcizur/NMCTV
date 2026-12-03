@@ -122,6 +122,13 @@ class CustomThemeColorsTest {
         assertEquals(Color(0xFF171B22), light.onSurface)
         assertEquals(Color.Black, buildColorScheme(darkPalette, amoled = true, darkTheme = true).background)
         assertEquals(Color(0xFFF4F5F7), buildColorScheme(lightPalette, amoled = true, darkTheme = false).background)
+
+        val darkTokens = defaultNuvioThemeTokens(darkPalette, amoled = false, colorScheme = dark, darkTheme = true)
+        val lightTokens = defaultNuvioThemeTokens(lightPalette, amoled = false, colorScheme = light, darkTheme = false)
+        assertEquals(Color(0xFFF5F7F8), darkTokens.colors.textPrimary)
+        assertEquals(Color(0xFF171B22), lightTokens.colors.textPrimary)
+        assertEquals(Color.White, lightTokens.colors.textInverse)
+        assertEquals(Color(0xFFF4F5F7), lightTokens.colors.background)
     }
 
 }
