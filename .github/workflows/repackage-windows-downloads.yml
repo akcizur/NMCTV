@@ -1,0 +1,98 @@
+name: NMCTV Windows downloadable files
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/repackage-windows-downloads.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  publish-downloads:
+    name: Publish compact Windows downloads
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download the verified Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: NMCTV-Windows-x64
+          repository: ${{ github.repository }}
+          run-id: 47183315016
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/nmctv-source
+
+      - name: Split into downloadable files and verify
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $source = Join-Path $env:RUNNER_TEMP "nmctv-source"
+          $stage = Join-Path $env:RUNNER_TEMP "nmctv-downloads"
+
+          $files = @{
+            exe = "NMCTV-Setup-Windows-x64.exe"
+            msi = "NMCTV-Setup-Windows-x64.msi"
+            portable = "NMCTV-Portable-Windows-x64.zip"
+            readme = "README-Windows.txt"
+            checksums = "SHA256SUMS.txt"
+          }
+
+          foreach ($entry in $files.GetEnumerator()) {
+            $inputPath = Join-Path $source $entry.Value
+            if (!(Test-Path -LiteralPath $inputPath -PathType Leaf)) {
+              throw "The verified build artifact is missing: $($entry.Value)"
+            }
+            $length = (Get-Item -LiteralPath $inputPath).Length
+            if ($length -lt 100) {
+              throw "The downloaded file appears incomplete: $($entry.Value)"
+            }
+            Write-Host "$($entry.Value): $length bytes"
+          }
+
+          foreach ($kind in @("exe", "msi", "portable", "checksums")) {
+            $directory = Join-Path $stage $kind
+            New-Item -ItemType Directory -Force -Path $directory | Out-Null
+            $fileName = $files[$kind]
+            Copy-Item -LiteralPath (Join-Path $source $fileName) -Destination (Join-Path $directory $fileName) -Force
+            if ($kind -ne "checksums") {
+              Copy-Item -LiteralPath (Join-Path $source $files.readme) -Destination (Join-Path $directory $files.readme) -Force
+            }
+          }
+
+          Write-Host "Prepared compact Windows download artifacts."
+
+      - name: Upload EXE installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: NMCTV-Setup-Windows-x64
+          path: ${{ runner.temp }}/nmctv-downloads/exe/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload MSI installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: NMCTV-Setup-Windows-x64-MSI
+          path: ${{ runner.temp }}/nmctv-downloads/msi/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload portable application
+        uses: actions/upload-artifact@v4
+        with:
+          name: NMCTV-Portable-Windows-x64
+          path: ${{ runner.temp }}/nmctv-downloads/portable/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload SHA-256 checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: NMCTV-Windows-SHA256
+          path: ${{ runner.temp }}/nmctv-downloads/checksums/*
+          if-no-files-found: error
+          retention-days: 30
