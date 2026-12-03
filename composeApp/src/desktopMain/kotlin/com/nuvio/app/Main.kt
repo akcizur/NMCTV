@@ -50,12 +50,14 @@ import java.awt.Desktop
 import javax.imageio.ImageIO
 import java.awt.Color as AwtColor
 import javax.swing.JComponent
+import java.util.concurrent.atomic.AtomicReference
 
 private val NuvioDesktopNativeBackground = AwtColor(0x0D, 0x0D, 0x0D)
 private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    val startInTray = args.any { it.equals("--tray", ignoreCase = true) || it.equals("--background", ignoreCase = true) }
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
     // type registration conflict (Skiko partially loads GDK without full GTK init).
     if (System.getProperty("os.name", "").lowercase().contains("linux")) {
@@ -132,14 +134,45 @@ fun main(args: Array<String>) {
             SentryInitializer.close()
             exitApplication()
         }
+        val trayControllerReference = remember { AtomicReference<WindowsSystemTray?>(null) }
+        val handleWindowClose = {
+            if (trayControllerReference.get()?.hideToTray() != true) closeApplication()
+        }
 
         SwingWindow(
-            onCloseRequest = closeApplication,
+            onCloseRequest = handleWindowClose,
             title = if (smokePlayerUrl == null) "NMCTV" else "NMCTV Player Smoke",
             state = windowState,
             icon = painterResource(appIconState.selected.transparentPreviewResource),
             init = ::configureMacosWindowBeforePeer,
         ) {
+            DisposableEffect(window, startInTray) {
+                val trayController = WindowsSystemTray(
+                    window = window,
+                    hideWindow = {
+                        windowState.isMinimized = false
+                        window.isVisible = false
+                    },
+                    restoreWindow = {
+                        windowState.isMinimized = false
+                        window.isVisible = true
+                        window.toFront()
+                        window.requestFocus()
+                    },
+                    onExit = closeApplication,
+                )
+                val trayInstalled = trayController.install()
+                if (trayInstalled) {
+                    trayControllerReference.set(trayController)
+                    if (startInTray) trayController.hideToTray()
+                } else if (startInTray && DesktopHostOs.current == DesktopHostOs.WINDOWS) {
+                    throw IllegalStateException("NMCTV was asked to start in the tray, but Windows did not provide a notification area.")
+                }
+                onDispose {
+                    trayControllerReference.compareAndSet(trayController, null)
+                    trayController.dispose()
+                }
+            }
             MacosAppMenuBar(
                 onCloseRequest = closeApplication,
                 onMinimizeRequest = { windowState.isMinimized = true },
