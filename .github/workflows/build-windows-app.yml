@@ -67,11 +67,11 @@ jobs:
         shell: pwsh
         run: New-Item -ItemType File -Path local.properties -Force | Out-Null
 
-      - name: Build EXE installer, MSI installer and portable image
+      - name: Build EXE installer and portable application
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          & .\gradlew.bat --no-daemon --stacktrace "-Pnuvio.webview2.dir=$env:NMCTV_WEBVIEW2_ROOT" :composeApp:packageReleaseExe :composeApp:packageReleaseMsi :composeApp:createReleaseDistributable
+          & .\gradlew.bat --no-daemon --stacktrace "-Pnuvio.webview2.dir=$env:NMCTV_WEBVIEW2_ROOT" :composeApp:packageReleaseExe :composeApp:createReleaseDistributable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify and stage Windows packages
@@ -80,7 +80,6 @@ jobs:
           $ErrorActionPreference = "Stop"
           $releaseRoot = Join-Path $env:GITHUB_WORKSPACE "composeApp/build/compose/binaries/main-release"
           $exeDir = Join-Path $releaseRoot "exe"
-          $msiDir = Join-Path $releaseRoot "msi"
           $appDir = Join-Path $releaseRoot "app/NMCTV"
           $outDir = Join-Path $env:GITHUB_WORKSPACE "artifacts"
           $portableDir = Join-Path $outDir "portable/NMCTV"
@@ -129,13 +128,6 @@ jobs:
           Copy-Item -LiteralPath $installer.FullName -Destination (Join-Path $outDir "NMCTV-Setup-Windows-x64.exe") -Force
           Copy-Item -Path (Join-Path $appDir "*") -Destination $portableDir -Recurse -Force
 
-          if (Test-Path $msiDir) {
-            $msi = Get-ChildItem -LiteralPath $msiDir -Filter "*.msi" -File | Select-Object -First 1
-            if ($null -ne $msi) {
-              Copy-Item -LiteralPath $msi.FullName -Destination (Join-Path $outDir "NMCTV-Setup-Windows-x64.msi") -Force
-            }
-          }
-
           $portableZip = Join-Path $outDir "NMCTV-Portable-Windows-x64.zip"
           Compress-Archive -Path (Join-Path $outDir "portable/*") -DestinationPath $portableZip -CompressionLevel Optimal -Force
 
@@ -143,13 +135,17 @@ jobs:
           NMCTV for Windows x64
 
           Installer: NMCTV-Setup-Windows-x64.exe
-          Alternative installer: NMCTV-Setup-Windows-x64.msi (when present)
-          Portable version: NMCTV-Portable-Windows-x64.zip
+          Installer: NMCTV-Setup-Windows-x64.exe
+          Portable app: NMCTV-Portable-Windows-x64.zip
 
-          The portable ZIP contains the app image and its bundled Java runtime.
+          Install with the Setup EXE. After installation, launch NMCTV from the Start menu
+          or the NMCTV.exe file in the installed application folder.
+          For the portable edition, extract the ZIP and run NMCTV/NMCTV.exe.
+          Keep NMCTV.exe beside the app and runtime folders; it is the native launcher
+          for the complete bundled desktop application, not a one-file application.
           The Windows host must have the Microsoft Edge WebView2 Runtime installed.
-          It is commonly present on current Windows 10/11 installations. If missing,
-          install the Evergreen Runtime from https://developer.microsoft.com/microsoft-edge/webview2/.
+          If missing, install the Evergreen Runtime from
+          https://developer.microsoft.com/microsoft-edge/webview2/.
           "@ | Set-Content -LiteralPath (Join-Path $outDir "README-Windows.txt") -Encoding utf8
 
           Get-ChildItem -LiteralPath $outDir -File |
