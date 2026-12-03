@@ -63,6 +63,10 @@ jobs:
           }
           Write-Host "WebView2 SDK and libmpv runtime verified."
 
+      - name: Prepare optional local configuration file
+        shell: pwsh
+        run: New-Item -ItemType File -Path local.properties -Force | Out-Null
+
       - name: Build EXE installer, MSI installer and portable image
         shell: pwsh
         run: |
