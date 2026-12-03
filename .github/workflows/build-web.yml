@@ -1,4 +1,4 @@
-name: NMCTV Web CI
+name: Czumio Web CI Web CI
 
 on:
   push:

@@ -1,4 +1,4 @@
-name: NMCTV full build
+name: Czumio full build full build
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   web:
-    name: NMCTV Web SaaS
+    name: Czumio Web SaaS
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -103,6 +103,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Prepare optional local configuration file
         run: touch local.properties
+
+      - name: Generate Czumio brand assets
+        run: |
+          python -m pip install --disable-pip-version-check pillow
+          python scripts/generate_czumio_brand_assets.py
       - name: Run Live TV EPG tests
         run: |
           ./gradlew --no-daemon :composeApp:desktopTest \
