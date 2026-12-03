@@ -22,6 +22,7 @@ internal fun resolveDesktopAppLocale(
 
 internal actual object ThemeSettingsStorage {
     private const val selectedThemeKey = "selected_theme"
+    private const val appearanceModeKey = "appearance_mode"
     private const val customThemeColorsKey = "custom_theme_colors"
     private const val amoledEnabledKey = "amoled_enabled"
     private const val liquidGlassNativeTabBarEnabledKey = "liquid_glass_native_tab_bar_enabled"
@@ -31,6 +32,7 @@ internal actual object ThemeSettingsStorage {
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
     private val profileScopedSyncKeys = listOf(
         selectedThemeKey,
+        appearanceModeKey,
         customThemeColorsKey,
         amoledEnabledKey,
         liquidGlassNativeTabBarEnabledKey,
@@ -46,6 +48,13 @@ internal actual object ThemeSettingsStorage {
 
     actual fun saveSelectedTheme(themeName: String) {
         store.putString(ProfileScopedKey.of(selectedThemeKey), themeName)
+    }
+
+    actual fun loadAppearanceMode(): String? =
+        store.getString(ProfileScopedKey.of(appearanceModeKey))
+
+    actual fun saveAppearanceMode(mode: String) {
+        store.putString(ProfileScopedKey.of(appearanceModeKey), mode)
     }
 
     actual fun loadCustomThemeColors(): String? =
@@ -104,6 +113,7 @@ internal actual object ThemeSettingsStorage {
 
     actual fun exportToSyncPayload(): JsonObject = buildJsonObject {
         loadSelectedTheme()?.let { put(selectedThemeKey, encodeSyncString(it)) }
+        loadAppearanceMode()?.let { put(appearanceModeKey, encodeSyncString(it)) }
         loadCustomThemeColors()?.let { put(customThemeColorsKey, encodeSyncString(it)) }
         loadAmoledEnabled()?.let { put(amoledEnabledKey, encodeSyncBoolean(it)) }
         loadLiquidGlassNativeTabBarEnabled()?.let { put(liquidGlassNativeTabBarEnabledKey, encodeSyncBoolean(it)) }
@@ -115,6 +125,7 @@ internal actual object ThemeSettingsStorage {
     actual fun replaceFromSyncPayload(payload: JsonObject) {
         store.removeAll(profileScopedSyncKeys.map(ProfileScopedKey::of))
         payload.decodeSyncString(selectedThemeKey)?.let(::saveSelectedTheme)
+        payload.decodeSyncString(appearanceModeKey)?.let(::saveAppearanceMode)
         payload.decodeSyncString(customThemeColorsKey)?.let(::saveCustomThemeColors)
         payload.decodeSyncBoolean(amoledEnabledKey)?.let(::saveAmoledEnabled)
         payload.decodeSyncBoolean(liquidGlassNativeTabBarEnabledKey)?.let(::saveLiquidGlassNativeTabBarEnabled)
