@@ -172,7 +172,7 @@ jobs:
           "@ | Set-Content -LiteralPath (Join-Path $portableStage "Start-NMCTV-in-tray.cmd") -Encoding ascii
 
           $portableZip = Join-Path $outDir "NMCTV-Portable-Windows-x64.zip"
-          Compress-Archive -Path (Join-Path $portableStage "*") -DestinationPath $portableZip -CompressionLevel Optimal -Force
+          Compress-Archive -Path $portableStage -DestinationPath $portableZip -CompressionLevel Optimal -Force
 
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead($portableZip)
