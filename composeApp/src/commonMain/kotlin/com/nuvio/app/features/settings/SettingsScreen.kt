@@ -184,6 +184,9 @@ fun SettingsScreen(
             ThemeSettingsRepository.ensureLoaded()
             ThemeSettingsRepository.selectedTheme
         }.collectAsStateWithLifecycle()
+        val selectedAppearanceMode by remember {
+            ThemeSettingsRepository.selectedAppearanceMode
+        }.collectAsStateWithLifecycle()
         val amoledEnabled by remember { ThemeSettingsRepository.amoledEnabled }.collectAsStateWithLifecycle()
         val useNativeNavigation = LocalUseNativeNavigation.current
         val liquidGlassNativeTabBarSupported = remember(useNativeNavigation) {
@@ -427,12 +430,16 @@ fun SettingsScreen(
                         rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
                         selectedTheme = selectedTheme,
                         onThemeSelected = ThemeSettingsRepository::setTheme,
+                        selectedAppearanceMode = selectedAppearanceMode,
+                        onAppearanceModeSelected = ThemeSettingsRepository::setAppearanceMode,
                         amoledEnabled = amoledEnabled,
                         onAmoledToggle = ThemeSettingsRepository::setAmoled,
                         liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                         appIconState = appIconState,
                         onAppIconSelected = onAppIconSelected,
                         onAppIconFailureDismissed = AppIconRepository::clearFailure,
+                        selectedAppearanceMode = selectedAppearanceMode,
+                        onAppearanceModeSelected = onAppearanceModeSelected,
                         selectedAppLanguage = selectedAppLanguage,
                         onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
                         episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
@@ -473,12 +480,16 @@ fun SettingsScreen(
                         rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
                         selectedTheme = selectedTheme,
                         onThemeSelected = ThemeSettingsRepository::setTheme,
+                        selectedAppearanceMode = selectedAppearanceMode,
+                        onAppearanceModeSelected = ThemeSettingsRepository::setAppearanceMode,
                         amoledEnabled = amoledEnabled,
                         onAmoledToggle = ThemeSettingsRepository::setAmoled,
                         liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                         appIconState = appIconState,
                         onAppIconSelected = onAppIconSelected,
                         onAppIconFailureDismissed = AppIconRepository::clearFailure,
+                        selectedAppearanceMode = selectedAppearanceMode,
+                        onAppearanceModeSelected = onAppearanceModeSelected,
                         selectedAppLanguage = selectedAppLanguage,
                         onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
                         episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
@@ -531,6 +542,8 @@ private fun MobileSettingsScreen(
     rememberLastProfileEnabled: Boolean,
     selectedTheme: AppTheme,
     onThemeSelected: (AppTheme) -> Unit,
+    selectedAppearanceMode: AppAppearanceMode,
+    onAppearanceModeSelected: (AppAppearanceMode) -> Unit,
     amoledEnabled: Boolean,
     onAmoledToggle: (Boolean) -> Unit,
     liquidGlassNativeTabBarSupported: Boolean,
@@ -726,6 +739,8 @@ private fun MobileSettingsScreen(
                     appIconState = appIconState,
                     onAppIconSelected = onAppIconSelected,
                     onAppIconFailureDismissed = onAppIconFailureDismissed,
+                    selectedAppearanceMode = selectedAppearanceMode,
+                    onAppearanceModeSelected = onAppearanceModeSelected,
                     selectedAppLanguage = selectedAppLanguage,
                     onAppLanguageSelected = onAppLanguageSelected,
                 )
@@ -891,6 +906,8 @@ private fun TabletSettingsScreen(
     rememberLastProfileEnabled: Boolean,
     selectedTheme: AppTheme,
     onThemeSelected: (AppTheme) -> Unit,
+    selectedAppearanceMode: AppAppearanceMode,
+    onAppearanceModeSelected: (AppAppearanceMode) -> Unit,
     amoledEnabled: Boolean,
     onAmoledToggle: (Boolean) -> Unit,
     liquidGlassNativeTabBarSupported: Boolean,
@@ -1157,6 +1174,8 @@ private fun TabletSettingsScreen(
                             appIconState = appIconState,
                             onAppIconSelected = onAppIconSelected,
                             onAppIconFailureDismissed = onAppIconFailureDismissed,
+                            selectedAppearanceMode = selectedAppearanceMode,
+                            onAppearanceModeSelected = onAppearanceModeSelected,
                             selectedAppLanguage = selectedAppLanguage,
                             onAppLanguageSelected = onAppLanguageSelected,
                         )
