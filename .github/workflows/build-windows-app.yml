@@ -82,7 +82,7 @@ jobs:
           $exeDir = Join-Path $releaseRoot "exe"
           $appDir = Join-Path $releaseRoot "app/NMCTV"
           $outDir = Join-Path $env:GITHUB_WORKSPACE "artifacts"
-          $portableDir = Join-Path $outDir "portable/NMCTV"
+          $portableStage = Join-Path $env:RUNNER_TEMP "nmctv-portable/NMCTV"
 
           if (!(Test-Path $exeDir)) { throw "The EXE installer output directory was not created." }
           $installer = Get-ChildItem -LiteralPath $exeDir -Filter "*.exe" -File | Select-Object -First 1
@@ -124,12 +124,12 @@ jobs:
             throw "The portable app is missing required native components: $($missingNative -join ', ')"
           }
 
-          New-Item -ItemType Directory -Force -Path $outDir, $portableDir | Out-Null
+          New-Item -ItemType Directory -Force -Path $outDir, $portableStage | Out-Null
           Copy-Item -LiteralPath $installer.FullName -Destination (Join-Path $outDir "NMCTV-Setup-Windows-x64.exe") -Force
-          Copy-Item -Path (Join-Path $appDir "*") -Destination $portableDir -Recurse -Force
+          Copy-Item -Path (Join-Path $appDir "*") -Destination $portableStage -Recurse -Force
 
           $portableZip = Join-Path $outDir "NMCTV-Portable-Windows-x64.zip"
-          Compress-Archive -Path (Join-Path $outDir "portable/*") -DestinationPath $portableZip -CompressionLevel Optimal -Force
+          Compress-Archive -Path (Join-Path $portableStage "*") -DestinationPath $portableZip -CompressionLevel Optimal -Force
 
           @"
           NMCTV for Windows x64
