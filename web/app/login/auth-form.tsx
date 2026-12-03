@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { LanguageSwitcher, localizeMessage, useI18n } from "@/src/lib/i18n";
+import { ThemeSwitcher } from "@/src/lib/theme";
 
 type Mode = "login" | "register";
 
@@ -136,7 +137,7 @@ export default function AuthForm() {
 
         <footer className="auth-footer">
           <span>{t("auth.platform")}</span>
-          <div className="auth-footer-actions"><LanguageSwitcher /><Link href="/">{t("auth.backHome")}</Link></div>
+          <div className="auth-footer-actions"><LanguageSwitcher /><ThemeSwitcher /><Link href="/">{t("auth.backHome")}</Link></div>
         </footer>
       </section>
     </main>
