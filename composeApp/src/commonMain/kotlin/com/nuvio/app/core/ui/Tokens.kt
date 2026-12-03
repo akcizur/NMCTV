@@ -399,7 +399,7 @@ internal fun defaultNuvioThemeTokens(
             textSecondary = textSecondary,
             textMuted = textMuted,
             textDisabled = textMuted.copy(alpha = NuvioTokens.Opacity.disabled),
-            textInverse = Color(0xFF111111),
+            textInverse = if (darkTheme) Color(0xFF111111) else Color.White,
             accent = accent,
             accentStrong = accentStrong,
             onAccent = palette.onSecondary,
