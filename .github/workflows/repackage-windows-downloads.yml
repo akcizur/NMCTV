@@ -1,11 +1,9 @@
 name: NMCTV Windows downloadable files
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/repackage-windows-downloads.yml"
+  workflow_run:
+    workflows: ["NMCTV Windows desktop"]
+    types: [completed]
 
 permissions:
   actions: read
@@ -13,6 +11,7 @@ permissions:
 
 jobs:
   publish-downloads:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     name: Publish compact Windows downloads
     runs-on: windows-latest
     timeout-minutes: 30
@@ -22,7 +21,7 @@ jobs:
         with:
           name: NMCTV-Windows-x64
           repository: ${{ github.repository }}
-          run-id: 47183315016
+          run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ runner.temp }}/nmctv-source
 
@@ -35,25 +34,25 @@ jobs:
 
           $files = @{
             exe = "NMCTV-Setup-Windows-x64.exe"
-            msi = "NMCTV-Setup-Windows-x64.msi"
             portable = "NMCTV-Portable-Windows-x64.zip"
             readme = "README-Windows.txt"
             checksums = "SHA256SUMS.txt"
           }
 
-          foreach ($entry in $files.GetEnumerator()) {
-            $inputPath = Join-Path $source $entry.Value
+          foreach ($kind in @("exe", "portable", "readme", "checksums")) {
+            $fileName = $files[$kind]
+            $inputPath = Join-Path $source $fileName
             if (!(Test-Path -LiteralPath $inputPath -PathType Leaf)) {
-              throw "The verified build artifact is missing: $($entry.Value)"
+              throw "The verified build artifact is missing: $fileName"
             }
             $length = (Get-Item -LiteralPath $inputPath).Length
             if ($length -lt 100) {
-              throw "The downloaded file appears incomplete: $($entry.Value)"
+              throw "The downloaded file appears incomplete: $fileName"
             }
-            Write-Host "$($entry.Value): $length bytes"
+            Write-Host ($fileName + ": " + $length + " bytes")
           }
 
-          foreach ($kind in @("exe", "msi", "portable", "checksums")) {
+          foreach ($kind in @("exe", "portable", "checksums")) {
             $directory = Join-Path $stage $kind
             New-Item -ItemType Directory -Force -Path $directory | Out-Null
             $fileName = $files[$kind]
@@ -63,7 +62,7 @@ jobs:
             }
           }
 
-          Write-Host "Prepared compact Windows download artifacts."
+          Write-Host "Prepared EXE installer, EXE-based portable app, and SHA-256 files."
 
       - name: Upload EXE installer
         uses: actions/upload-artifact@v4
@@ -73,15 +72,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload MSI installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: NMCTV-Setup-Windows-x64-MSI
-          path: ${{ runner.temp }}/nmctv-downloads/msi/*
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload portable application
+      - name: Upload portable EXE application
         uses: actions/upload-artifact@v4
         with:
           name: NMCTV-Portable-Windows-x64
