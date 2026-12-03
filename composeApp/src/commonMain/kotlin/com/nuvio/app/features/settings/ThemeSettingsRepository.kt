@@ -23,6 +23,9 @@ object ThemeSettingsRepository {
     private val _selectedTheme = MutableStateFlow(AppTheme.WHITE)
     val selectedTheme: StateFlow<AppTheme> = _selectedTheme.asStateFlow()
 
+    private val _selectedAppearanceMode = MutableStateFlow(AppAppearanceMode.SYSTEM)
+    val selectedAppearanceMode: StateFlow<AppAppearanceMode> = _selectedAppearanceMode.asStateFlow()
+
     private val _customThemePreference = MutableStateFlow(CustomThemeColors.Default)
     val customThemePreference: StateFlow<CustomThemeColors> = _customThemePreference.asStateFlow()
     private val _customThemeColors = MutableStateFlow(CustomThemeColors.solid(CustomThemeColors.Default.second))
@@ -63,6 +66,7 @@ object ThemeSettingsRepository {
         hasLoaded = false
         _selectedThemePreference.value = null
         _selectedTheme.value = AppTheme.WHITE
+        _selectedAppearanceMode.value = AppAppearanceMode.SYSTEM
         _customThemePreference.value = CustomThemeColors.Default
         _customThemeColors.value = CustomThemeColors.solid(CustomThemeColors.Default.second)
         _amoledEnabled.value = false
@@ -88,6 +92,7 @@ object ThemeSettingsRepository {
             null
         }
         _selectedThemePreference.value = theme
+        _selectedAppearanceMode.value = AppAppearanceMode.fromKey(ThemeSettingsStorage.loadAppearanceMode())
         _customThemePreference.value = CustomThemeColors.decode(ThemeSettingsStorage.loadCustomThemeColors())
         applyEffectiveTheme()
         _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: false
@@ -102,6 +107,13 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = appLanguage
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
+    }
+
+    fun setAppearanceMode(mode: AppAppearanceMode) {
+        ensureLoaded()
+        if (_selectedAppearanceMode.value == mode) return
+        _selectedAppearanceMode.value = mode
+        ThemeSettingsStorage.saveAppearanceMode(mode.key)
     }
 
     fun setTheme(theme: AppTheme) {
