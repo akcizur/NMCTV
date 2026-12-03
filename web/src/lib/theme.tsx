@@ -8,6 +8,13 @@ import { useI18n } from "./i18n";
 
 export type Theme = "light" | "dark";
 
+function applyThemeToDocument(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
+  const themeColor = theme === "light" ? "#f4f5f7" : "#08090b";
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", themeColor);
+}
+
 type ThemeContextValue = {
   theme: Theme;
   setTheme: (theme: Theme) => void;
@@ -29,14 +36,12 @@ export function ThemeProvider({
     if (typeof document !== "undefined") {
       const secure = window.location.protocol === "https:" ? "; Secure" : "";
       document.cookie = "nmctv_theme=" + nextTheme + "; Path=/; Max-Age=31536000; SameSite=Lax" + secure;
-      document.documentElement.dataset.theme = nextTheme;
-      document.documentElement.style.colorScheme = nextTheme;
+      applyThemeToDocument(nextTheme);
     }
   }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
+    applyThemeToDocument(theme);
   }, [theme]);
 
   const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
