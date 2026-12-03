@@ -1080,6 +1080,8 @@
     <string name="theme_rose">Růže</string>
     <string name="theme_violet">Fialová</string>
     <string name="theme_white">Bílá</string>
+    <string name="player_live_epg_now">PRÁVĚ TEĎ</string>
+    <string name="player_live_epg_next">DALŠÍ</string>
     <string name="player_next_episode">Další epizoda</string>
     <string name="player_next_episode_finding_source">Hledání zdroje…</string>
     <string name="player_next_episode_playing_via_countdown">Přehrávání přes %1$s za %2$ds…</string>
