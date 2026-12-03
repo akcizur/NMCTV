@@ -5,8 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
-  <meta name="theme-color" content="#e9e5da">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#08090b">
+  <script>
+    (() => {
+      let theme = "dark";
+      try {
+        const saved = localStorage.getItem("nmctv-site-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch { /* Use the graphite default when storage is unavailable. */ }
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", theme === "light" ? "#f4f5f7" : "#08090b");
+    })();
+  </script>
   <meta name="description" content="NMCTV documentation: features, local setup, security notes and current project limitations.">
   <meta property="og:title" content="Docs — NMCTV">
   <meta property="og:description" content="Get started with the NMCTV web-first media platform.">
@@ -22,7 +35,8 @@
   <header class="site-header">
     <a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span>NMCTV</span></a>
     <nav class="main-nav" aria-label="Main navigation"><a href="./index.html" data-i18n="nav.home">Home</a><a href="./links.html" data-i18n="nav.links">Links</a><a class="active" href="./docs.html" aria-current="page" data-i18n="nav.docs">Docs</a><a href="./about.html" data-i18n="nav.about">About</a></nav>
-    <div class="header-actions"><button class="language-switch" type="button" data-language-toggle aria-label="Switch language">CZ</button><a class="button button-small" href="https://github.com/akcizur/NMCTV" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub <span aria-hidden="true">↗</span></a></div>
+    <div class="header-actions"><button class="language-switch" type="button" data-language-toggle aria-label="Switch language">CZ</button>
+      <button class="theme-switch" type="button" data-theme-toggle aria-label="Toggle light theme" title="Toggle light theme" aria-pressed="false">◐</button><a class="button button-small" href="https://github.com/akcizur/NMCTV" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub <span aria-hidden="true">↗</span></a></div>
   </header>
   <main id="main" class="section-wrap inner-page docs-layout">
     <aside class="docs-sidebar">

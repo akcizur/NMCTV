@@ -15,9 +15,11 @@ const baseStyles = await read("assets/site.css");
 const themeStyles = await read("assets/zen-theme.css");
 const dictionaryMatch = /en:\s*\{([\s\S]*?)\n\s*\},\s*cs:\s*\{([\s\S]*?)\n\s*\}\s*\};/.exec(script);
 assert.ok(dictionaryMatch, "Both language dictionaries must exist.");
-assert.match(themeStyles, /--bg:\s*#e9e5da/i, "The Zen background token must be present.");
-assert.match(themeStyles, /--text:\s*#1f1d1b/i, "The Zen foreground token must be present.");
-assert.match(themeStyles, /--accent:\s*#f4694a/i, "The terracotta accent token must be present.");
+assert.match(themeStyles, /--bg:\\s*#08090b/i, "The graphite dark background token must be present.");
+assert.match(themeStyles, /--text:\\s*#f3f4f6/i, "The graphite foreground token must be present.");
+assert.match(themeStyles, /:root\\[data-theme="light"\\]/, "A selectable light theme must be present.");
+assert.match(themeStyles, /--bg:\\s*#f4f5f7/i, "The light background token must be present.");
+assert.match(themeStyles, /\\.theme-switch\\s*\\{[^}]*border-radius:\\s*50%/s, "The theme control must be circular.");
 assert.match(baseStyles, /\.button\s*\{[^}]*border-radius:\s*var\(--pill\)/s, "Primary buttons must remain pill-shaped.");
 
 function dictionaryKeys(block) {
@@ -37,10 +39,12 @@ for (const page of pages) {
   assert.match(html, /<meta charset="utf-8">/i, page + " must declare UTF-8.");
   assert.match(html, /name="viewport"/i, page + " must include a responsive viewport.");
   assert.match(html, /data-language-toggle/, page + " must include the language switch.");
+  assert.match(html, /data-theme-toggle/, page + " must include the appearance switch.");
   assert.match(html, /assets\/site\.css/, page + " must load the shared stylesheet.");
   assert.match(html, /assets\/zen-theme\.css/, page + " must load the Zen theme layer.");
   assert.match(html, /fonts\.googleapis\.com\/css2/, page + " must load the theme typefaces.");
-  assert.match(html, /theme-color" content="#e9e5da"/, page + " must use the light browser theme color.");
+  assert.match(html, /theme-color" content="#08090b"/, page + " must start with the graphite browser theme color.");
+  assert.match(html, /localStorage\\.getItem\\("nmctv-site-theme"\\)/, page + " must restore the saved theme before stylesheets load.");
   assert.match(html, /assets\/site\.js/, page + " must load the language script.");
 
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
@@ -65,6 +69,10 @@ for (const page of pages) {
     checkedLocalLinks += 1;
   }
 }
+
+assert.match(script, /nmctv-site-theme/, "The selected theme must persist in local storage.");
+assert.match(script, /function setTheme\\(/, "The appearance toggle must apply the selected theme.");
+assert.match(script, /data-theme-toggle/, "The appearance script must bind the theme control.");
 
 const nodeCheck = spawnSync(process.execPath, ["--check", resolve(site, "assets/site.js")], { encoding: "utf8" });
 assert.equal(nodeCheck.status, 0, "The language switch script must be valid JavaScript: " + nodeCheck.stderr);

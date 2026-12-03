@@ -1,43 +1,40 @@
-# NMCTV public website — design theme
+# NMCTV public website — GUI-aligned theme
 
-The public website uses `zen-theme` as its visual reference. The reference is translated into a lightweight static-site implementation; its React dashboard and sample business content are not copied.
+The static GitHub Pages site uses the same visual language as the NMCTV web workspace. It remains a lightweight, framework-free HTML/CSS/JavaScript site, separate from the Next.js application.
 
 ## Visual direction
 
-Warm editorial minimalism: paper-like surfaces, graphite typography, quiet rules, ample whitespace, precise metadata and a restrained terracotta signal accent. The pages should feel like a considered product publication rather than a dashboard template.
+Graphite minimalism: quiet dark surfaces, precise typography, thin dividers, spacious page layouts and restrained monochrome contrast. The site should read as the public face of the product UI, not as a separate editorial theme.
 
 ## Design tokens
 
-| Token | Value | Use |
+| Token | Dark | Light |
 | --- | --- | --- |
-| Background | `#e9e5da` | Main page canvas |
-| Foreground | `#1f1d1b` | Primary text |
-| Card | `#f3efe4` | Light surface / elevated content |
-| Primary | `#2b2b2a` | Dark controls and contrast sections |
-| Secondary | `#d6d1c4` | Secondary surfaces |
-| Accent | `#e5e1d5` | Quiet emphasis |
-| Muted | `#d3cdbf` | Dividers and subdued surfaces |
-| Muted foreground | `#5e5a50` | Secondary text |
-| Chart accent | `#f4694a` | Small active / signal details |
-| Radius | `.5rem` | Inputs and non-button surfaces |
+| Background | `#08090b` | `#f4f5f7` |
+| Surface | `#101216` | `#ffffff` |
+| Raised surface | `#15181e` | `#eaedf1` |
+| Foreground | `#f3f4f6` | `#171b22` |
+| Muted text | `#8e929b` | `#68717d` |
+| Divider | white at 9% | graphite at 11% |
+| Selected control | `#e8eaee` | `#171b22` |
 
 ## Typography
 
-- Inter: primary interface and body typography.
-- Playfair Display: editorial italic emphasis and selected display phrases.
+- Inter: interface and body typography.
 - JetBrains Mono: eyebrow labels, technical metadata and small status details.
+- No decorative serif or accent-colour layer; hierarchy comes from scale, spacing and contrast.
 
-## Layout
+## Layout and controls
 
 - Keep page content on the page canvas, not inside a universal card.
-- Use editorial columns, bento-like grouping only when the content benefits from it, and thin dividers instead of heavy panel borders.
-- Keep generous whitespace and restrained surface contrast.
-- Use the existing bilingual EN/CZ content and navigation structure.
-
-## Controls
-
-All buttons must be circular or pill-shaped. Do not introduce rounded-rectangle or square buttons. Inputs, code blocks and content surfaces may use their own restrained radius.
+- Use editorial columns and thin dividers instead of heavy panel borders.
+- Preserve the existing responsive navigation and EN/CZ translations.
+- Every button is circular or pill-shaped. The language and appearance controls are circular; primary actions are pill-shaped.
+- Light/dark appearance is stored in local storage and restored before stylesheets render.
 
 ## Implementation
 
-`site/assets/site.css` is the canonical base stylesheet and `site/assets/zen-theme.css` contains the theme layer loaded after it. The static site must remain independent of the Next.js app in `web/`, with no runtime framework dependency.
+- `site/assets/site.css` contains the shared layout.
+- `site/assets/zen-theme.css` contains the graphite token layer and light-theme overrides.
+- `site/assets/site.js` handles bilingual content and the appearance control.
+- The Pages site has no runtime framework dependency and does not host the NMCTV application backend.

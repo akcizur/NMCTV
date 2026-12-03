@@ -80,10 +80,35 @@
     }
   };
 
+  function syncThemeControls(theme) {
+    const light = theme === "light";
+    const czech = document.documentElement.lang === "cs";
+    document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+      button.textContent = light ? "☼" : "◐";
+      const label = czech ? "Přepnout světlý motiv" : "Toggle light theme";
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.setAttribute("aria-pressed", light ? "true" : "false");
+    });
+  }
+
+  function setTheme(theme, persist = false) {
+    const selected = theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = selected;
+    document.documentElement.style.colorScheme = selected;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", selected === "light" ? "#f4f5f7" : "#08090b");
+    syncThemeControls(selected);
+    if (persist) {
+      try { localStorage.setItem("nmctv-site-theme", selected); } catch { /* Storage may be disabled. */ }
+    }
+  }
+
   function setLanguage(language) {
     const lang = language === "cs" ? "cs" : "en";
     const dictionary = translations[lang];
     document.documentElement.lang = lang;
+    syncThemeControls(document.documentElement.dataset.theme || "dark");
     document.querySelectorAll("[data-i18n]").forEach((element) => {
       const key = element.getAttribute("data-i18n");
       if (key && Object.prototype.hasOwnProperty.call(dictionary, key)) {
@@ -108,6 +133,14 @@
     else if (navigator.language.toLowerCase().startsWith("cs")) preferred = "cs";
   } catch { /* Use English if storage is unavailable. */ }
   setLanguage(preferred);
+
+  setTheme(document.documentElement.dataset.theme || "dark");
+  document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const current = document.documentElement.dataset.theme || "dark";
+      setTheme(current === "dark" ? "light" : "dark", true);
+    });
+  });
 
   document.querySelectorAll("[data-language-toggle]").forEach((button) => {
     button.addEventListener("click", () => {

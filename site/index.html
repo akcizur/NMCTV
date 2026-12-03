@@ -5,8 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
-  <meta name="theme-color" content="#e9e5da">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#08090b">
+  <script>
+    (() => {
+      let theme = "dark";
+      try {
+        const saved = localStorage.getItem("nmctv-site-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch { /* Use the graphite default when storage is unavailable. */ }
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", theme === "light" ? "#f4f5f7" : "#08090b");
+    })();
+  </script>
   <meta name="description" content="NMCTV is a web-first media platform for live TV, movies and series. Explore the project, features and self-hosting guide.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="NMCTV — Your media, in one place">
@@ -36,6 +49,7 @@
     </nav>
     <div class="header-actions">
       <button class="language-switch" type="button" data-language-toggle aria-label="Switch language">CZ</button>
+      <button class="theme-switch" type="button" data-theme-toggle aria-label="Toggle light theme" title="Toggle light theme" aria-pressed="false">◐</button>
       <a class="button button-small" href="https://github.com/akcizur/NMCTV" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub <span aria-hidden="true">↗</span></a>
     </div>
   </header>
