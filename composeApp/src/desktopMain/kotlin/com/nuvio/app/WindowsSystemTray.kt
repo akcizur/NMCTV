@@ -40,17 +40,17 @@ internal class WindowsSystemTray(
 
         return runCatching {
             val menu = PopupMenu().apply {
-                add(MenuItem("Open NMCTV").apply {
+                add(MenuItem("Open Czumio").apply {
                     addActionListener { runOnEventDispatchThread(restoreWindow) }
                 })
                 addSeparator()
-                add(MenuItem("Exit NMCTV").apply {
+                add(MenuItem("Exit Czumio").apply {
                     addActionListener { runOnEventDispatchThread(onExit) }
                 })
             }
 
             val image = (window as? Frame)?.iconImages?.firstOrNull() ?: createFallbackIcon()
-            val icon = TrayIcon(image, "NMCTV", menu).apply {
+            val icon = TrayIcon(image, "Czumio", menu).apply {
                 isImageAutoSize = true
                 addActionListener { runOnEventDispatchThread(restoreWindow) }
             }
@@ -60,7 +60,7 @@ internal class WindowsSystemTray(
             window.addWindowStateListener(windowStateListener)
             true
         }.onFailure { error ->
-            System.err.println("NMCTV: Windows tray initialization failed: ${error.message}")
+            System.err.println("Czumio: Windows tray initialization failed: ${error.message}")
         }.getOrDefault(false)
     }
 
@@ -95,7 +95,7 @@ internal class WindowsSystemTray(
                 graphics.fillRoundRect(1, 1, 30, 30, 8, 8)
                 graphics.color = Color.WHITE
                 graphics.font = Font(Font.SANS_SERIF, Font.BOLD, 22)
-                graphics.drawString("N", 7, 24)
+                graphics.drawString("C", 7, 24)
             } finally {
                 graphics.dispose()
             }

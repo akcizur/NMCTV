@@ -1,4 +1,4 @@
-name: NMCTV Windows desktop
+name: Czumio Windows desktop
 
 on:
   workflow_dispatch:
@@ -55,7 +55,7 @@ jobs:
             throw "WebView2 NuGet package is missing the x64 native headers or import library."
           }
 
-          "NMCTV_WEBVIEW2_ROOT=$packageRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "Czumio_WEBVIEW2_ROOT=$packageRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
           $mpv = Join-Path $env:GITHUB_WORKSPACE "composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll"
           if (!(Test-Path $mpv) -or (Get-Item $mpv).Length -lt 1MB) {
@@ -67,11 +67,17 @@ jobs:
         shell: pwsh
         run: New-Item -ItemType File -Path local.properties -Force | Out-Null
 
+      - name: Generate Czumio brand assets
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check pillow
+          python scripts/generate_czumio_brand_assets.py
+
       - name: Build EXE installer and portable application
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          & .\gradlew.bat --no-daemon --stacktrace "-Pnuvio.webview2.dir=$env:NMCTV_WEBVIEW2_ROOT" :composeApp:packageReleaseExe :composeApp:createReleaseDistributable
+          & .\gradlew.bat --no-daemon --stacktrace "-Pnuvio.webview2.dir=$env:Czumio_WEBVIEW2_ROOT" :composeApp:packageReleaseExe :composeApp:createReleaseDistributable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Smoke-test portable EXE in tray mode
@@ -79,14 +85,14 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $releaseRoot = Join-Path $env:GITHUB_WORKSPACE "composeApp/build/compose/binaries/main-release"
-          $appDir = Join-Path $releaseRoot "app/NMCTV"
-          $appExe = Join-Path $appDir "NMCTV.exe"
+          $appDir = Join-Path $releaseRoot "app/Czumio"
+          $appExe = Join-Path $appDir "Czumio.exe"
           if (!(Test-Path -LiteralPath $appExe -PathType Leaf)) {
-            throw "The portable NMCTV.exe launcher was not produced."
+            throw "The portable Czumio.exe launcher was not produced."
           }
 
-          $stdout = Join-Path $env:RUNNER_TEMP "nmctv-smoke.stdout.log"
-          $stderr = Join-Path $env:RUNNER_TEMP "nmctv-smoke.stderr.log"
+          $stdout = Join-Path $env:RUNNER_TEMP "czumio-smoke.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "czumio-smoke.stderr.log"
           Set-Content -LiteralPath $stdout -Value "" -Encoding utf8
           Set-Content -LiteralPath $stderr -Value "" -Encoding utf8
 
@@ -98,10 +104,10 @@ jobs:
               if ($process.HasExited) {
                 $outText = Get-Content -LiteralPath $stdout -Raw -ErrorAction SilentlyContinue
                 $errText = Get-Content -LiteralPath $stderr -Raw -ErrorAction SilentlyContinue
-                throw "Portable NMCTV exited during tray startup (exit $($process.ExitCode)). stdout=$outText stderr=$errText"
+                throw "Portable Czumio exited during tray startup (exit $($process.ExitCode)). stdout=$outText stderr=$errText"
               }
             }
-            Write-Host "Portable NMCTV stayed alive for 35 seconds in --tray mode."
+            Write-Host "Portable Czumio stayed alive for 35 seconds in --tray mode."
           }
           finally {
             if (!$process.HasExited) {
@@ -115,9 +121,9 @@ jobs:
           $ErrorActionPreference = "Stop"
           $releaseRoot = Join-Path $env:GITHUB_WORKSPACE "composeApp/build/compose/binaries/main-release"
           $exeDir = Join-Path $releaseRoot "exe"
-          $appDir = Join-Path $releaseRoot "app/NMCTV"
+          $appDir = Join-Path $releaseRoot "app/Czumio"
           $outDir = Join-Path $env:GITHUB_WORKSPACE "artifacts"
-          $portableStage = Join-Path $env:RUNNER_TEMP "nmctv-portable/NMCTV"
+          $portableStage = Join-Path $env:RUNNER_TEMP "czumio-portable/Czumio"
 
           if (!(Test-Path $exeDir)) { throw "The EXE installer output directory was not created." }
           $installer = Get-ChildItem -LiteralPath $exeDir -Filter "*.exe" -File | Select-Object -First 1
@@ -161,17 +167,17 @@ jobs:
           }
 
           New-Item -ItemType Directory -Force -Path $outDir, $portableStage | Out-Null
-          Copy-Item -LiteralPath $installer.FullName -Destination (Join-Path $outDir "NMCTV-Setup-Windows-x64.exe") -Force
+          Copy-Item -LiteralPath $installer.FullName -Destination (Join-Path $outDir "Czumio-Setup-Windows-x64.exe") -Force
           Copy-Item -Path (Join-Path $appDir "*") -Destination $portableStage -Recurse -Force
 
           @"
           @echo off
           setlocal
           cd /d "%~dp0"
-          start "" "%~dp0NMCTV.exe" --tray
-          "@ | Set-Content -LiteralPath (Join-Path $portableStage "Start-NMCTV-in-tray.cmd") -Encoding ascii
+          start "" "%~dp0Czumio.exe" --tray
+          "@ | Set-Content -LiteralPath (Join-Path $portableStage "Start-Czumio-in-tray.cmd") -Encoding ascii
 
-          $portableZip = Join-Path $outDir "NMCTV-Portable-Windows-x64.zip"
+          $portableZip = Join-Path $outDir "Czumio-Portable-Windows-x64.zip"
           Compress-Archive -Path $portableStage -DestinationPath $portableZip -CompressionLevel Optimal -Force
 
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -180,10 +186,10 @@ jobs:
             $zipEntries = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             foreach ($entry in $zip.Entries) { [void]$zipEntries.Add($entry.FullName) }
             $requiredEntries = @(
-              "NMCTV/NMCTV.exe",
-              "NMCTV/Start-NMCTV-in-tray.cmd",
-              "NMCTV/app/NMCTV.cfg",
-              "NMCTV/runtime/bin/server/jvm.dll"
+              "Czumio/Czumio.exe",
+              "Czumio/Start-Czumio-in-tray.cmd",
+              "Czumio/app/Czumio.cfg",
+              "Czumio/runtime/bin/server/jvm.dll"
             )
             $missingEntries = @($requiredEntries | Where-Object { -not $zipEntries.Contains($_) })
             if ($missingEntries.Count -gt 0) {
@@ -196,19 +202,19 @@ jobs:
           }
 
           @"
-          NMCTV for Windows x64
+          Czumio for Windows x64
 
-          Installer: NMCTV-Setup-Windows-x64.exe
-          Portable app: NMCTV-Portable-Windows-x64.zip
+          Installer: Czumio-Setup-Windows-x64.exe
+          Portable app: Czumio-Portable-Windows-x64.zip
 
           PORTABLE:
-          Extract the complete ZIP and keep the NMCTV folder structure intact.
-          Run NMCTV/NMCTV.exe to open the app.
-          Run NMCTV/Start-NMCTV-in-tray.cmd to start directly in the notification area.
-          Closing the window or minimizing it hides NMCTV in the Windows tray.
-          Use the tray icon's Open NMCTV command to restore the window.
-          Use Exit NMCTV in the tray menu to completely quit the app.
-          Do not move NMCTV.exe away from the adjacent app and runtime folders.
+          Extract the complete ZIP and keep the Czumio folder structure intact.
+          Run Czumio/Czumio.exe to open the app.
+          Run Czumio/Start-Czumio-in-tray.cmd to start directly in the notification area.
+          Closing the window or minimizing it hides Czumio in the Windows tray.
+          Use the tray icon's Open Czumio command to restore the window.
+          Use Exit Czumio in the tray menu to completely quit the app.
+          Do not move Czumio.exe away from the adjacent app and runtime folders.
 
           The portable app includes its Java runtime and native media-player libraries.
           Microsoft Edge WebView2 Evergreen Runtime must be installed on Windows for
@@ -229,7 +235,7 @@ jobs:
       - name: Upload Windows downloads
         uses: actions/upload-artifact@v4
         with:
-          name: NMCTV-Windows-x64
+          name: Czumio-Windows-x64
           path: artifacts/*
           if-no-files-found: error
           retention-days: 30

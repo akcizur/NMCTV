@@ -141,7 +141,7 @@ fun main(args: Array<String>) {
 
         SwingWindow(
             onCloseRequest = handleWindowClose,
-            title = if (smokePlayerUrl == null) "NMCTV" else "NMCTV Player Smoke",
+            title = if (smokePlayerUrl == null) "Czumio" else "Czumio Player Smoke",
             state = windowState,
             icon = painterResource(appIconState.selected.transparentPreviewResource),
             init = ::configureMacosWindowBeforePeer,
@@ -166,7 +166,7 @@ fun main(args: Array<String>) {
                     trayControllerReference.set(trayController)
                     if (startInTray) trayController.hideToTray()
                 } else if (startInTray && DesktopHostOs.current == DesktopHostOs.WINDOWS) {
-                    throw IllegalStateException("NMCTV was asked to start in the tray, but Windows did not provide a notification area.")
+                    throw IllegalStateException("Czumio was asked to start in the tray, but Windows did not provide a notification area.")
                 }
                 onDispose {
                     trayControllerReference.compareAndSet(trayController, null)
