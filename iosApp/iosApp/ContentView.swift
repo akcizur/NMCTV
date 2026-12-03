@@ -323,12 +323,16 @@ final class TabNavigationCoordinator: ObservableObject {
 enum NuvioAppTab: String, CaseIterable, Hashable {
     case home = "Home"
     case search = "Search"
+    case movies = "Movies"
+    case series = "Series"
+    case tv = "Tv"
     case library = "Library"
     case nmctv = "Nmctv"
     case settings = "Settings"
 
     var fallbackTitle: String {
         if self == .nmctv { return "NMCTV" }
+        if self == .tv { return "TV" }
         return String(localized: String.LocalizationValue(rawValue))
     }
 
@@ -336,6 +340,9 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         switch kotlinName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "home": return .home
         case "search": return .search
+        case "movies": return .movies
+        case "series": return .series
+        case "tv": return .tv
         case "library": return .library
         case "nmctv": return .nmctv
         case "settings", "profile": return .settings
@@ -343,10 +350,15 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         }
     }
 
+    static let primaryTabs: [NuvioAppTab] = [.home, .search, .movies, .series, .tv, .nmctv, .settings]
+
     var iconAssetName: String {
         switch self {
         case .home: return "NuvioTabHome"
         case .search: return "NuvioTabSearch"
+        case .movies: return "CzumioTabMovies"
+        case .series: return "CzumioTabSeries"
+        case .tv: return "CzumioTabTV"
         case .library: return "NuvioTabLibrary"
         case .nmctv: return "NMCTVTab"
         case .settings: return "NuvioTabProfile"
@@ -357,6 +369,9 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         switch self {
         case .home: return "house.fill"
         case .search: return "magnifyingglass"
+        case .movies: return "film"
+        case .series: return "tv"
+        case .tv: return "dot.radiowaves.left.and.right"
         case .library: return "rectangle.stack.fill"
         case .nmctv: return "tv.fill"
         case .settings: return "person.crop.circle.fill"
@@ -646,6 +661,9 @@ final class AppNavigationCoordinator: ObservableObject {
     let homeCoordinator = TabNavigationCoordinator()
     let searchCoordinator = TabNavigationCoordinator()
     let libraryCoordinator = TabNavigationCoordinator()
+    let moviesCoordinator = TabNavigationCoordinator()
+    let seriesCoordinator = TabNavigationCoordinator()
+    let tvCoordinator = TabNavigationCoordinator()
     let nmctvCoordinator = TabNavigationCoordinator()
     let settingsCoordinator = TabNavigationCoordinator()
     let appGateController = AppGateController()
@@ -660,13 +678,16 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     private var allCoordinators: [TabNavigationCoordinator] {
-        [homeCoordinator, searchCoordinator, libraryCoordinator, nmctvCoordinator, settingsCoordinator]
+        [homeCoordinator, searchCoordinator, libraryCoordinator, moviesCoordinator, seriesCoordinator, tvCoordinator, nmctvCoordinator, settingsCoordinator]
     }
 
     func coordinator(for tab: NuvioAppTab) -> TabNavigationCoordinator {
         switch tab {
         case .home: return homeCoordinator
         case .search: return searchCoordinator
+        case .movies: return moviesCoordinator
+        case .series: return seriesCoordinator
+        case .tv: return tvCoordinator
         case .library: return libraryCoordinator
         case .nmctv: return nmctvCoordinator
         case .settings: return settingsCoordinator
@@ -1359,7 +1380,7 @@ struct NativeNavContentView: View {
 
     private var legacyTabs: some View {
         TabView(selection: tabSelection) {
-            ForEach(NuvioAppTab.allCases, id: \.self) { tab in
+            ForEach(NuvioAppTab.primaryTabs, id: \.self) { tab in
                 TabContentView(
                     tab: tab,
                     usesNativeTabBar: usesNativeTabBar,
@@ -1392,7 +1413,7 @@ struct NativeNavContentView: View {
     @available(iOS 26.0, *)
     private var nativeTabs: some View {
         TabView(selection: tabSelection) {
-            ForEach(NuvioAppTab.allCases, id: \.self) { tab in
+            ForEach(NuvioAppTab.primaryTabs, id: \.self) { tab in
                 if tab == .settings {
                     Tab(value: tab) {
                         TabContentView(

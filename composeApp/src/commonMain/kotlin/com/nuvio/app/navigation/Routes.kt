@@ -88,7 +88,7 @@ data class PartyRoute(
 @Serializable
 data class DownloadsRoute(override val title: String = "") : AppRoute {
     override val preferredTabName: String
-        get() = "Library"
+        get() = "Settings"
 }
 
 @Serializable

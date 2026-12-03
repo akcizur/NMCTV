@@ -442,6 +442,7 @@ internal fun MainAppContent(
                 searchFocusRequestCount++
                 searchScrollToTopRequests.tryEmit(Unit)
             }
+            AppScreenTab.Movies, AppScreenTab.Series, AppScreenTab.Tv -> Unit
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Nmctv -> Unit
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
@@ -808,7 +809,7 @@ internal fun MainAppContent(
 
                     AppDeepLink.Downloads -> {
                         if (AppFeaturePolicy.downloadsEnabled) {
-                            activateTab(AppScreenTab.Library)
+                            activateTab(AppScreenTab.Settings)
                             navController.navigate(DownloadsRoute(downloadsTitle)) {
                                 launchSingleTop = true
                             }
@@ -1427,7 +1428,7 @@ internal fun MainAppContent(
                     },
                     onBumperLeft = {
                         if (currentRoute is TabsRoute) {
-                            val tabs = AppScreenTab.entries
+                            val tabs = AppScreenTab.primaryNavigation
                             activateTab(tabs[(selectedTab.ordinal - 1 + tabs.size) % tabs.size])
                             true
                         } else {
@@ -1457,6 +1458,9 @@ internal fun MainAppContent(
                         val tabName = when (selectedTab) {
                             AppScreenTab.Home -> "home"
                             AppScreenTab.Search -> "search"
+                            AppScreenTab.Movies -> "movies"
+                            AppScreenTab.Series -> "series"
+                            AppScreenTab.Tv -> "tv"
                             AppScreenTab.Library -> "library"
                             AppScreenTab.Nmctv -> "nmctv"
                             AppScreenTab.Settings -> "settings"

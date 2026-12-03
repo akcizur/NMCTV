@@ -144,18 +144,30 @@ internal fun MainTabsDestination(
                     label = stringResource(Res.string.compose_nav_search),
                 ),
                 FloatingNavigationItem(
-                    selected = selectedTab == AppScreenTab.Library,
-                    onClick = { onTabSelected(AppScreenTab.Library) },
+                    selected = selectedTab == AppScreenTab.Movies,
+                    onClick = { onTabSelected(AppScreenTab.Movies) },
                     drawable = Res.drawable.sidebar_library,
-                    label = stringResource(Res.string.compose_nav_library),
+                    label = stringResource(Res.string.compose_nav_movies),
                 ),
                 FloatingNavigationItem(
-          selected = selectedTab == AppScreenTab.Nmctv,
-          onClick = { onTabSelected(AppScreenTab.Nmctv) },
-          icon = Icons.Default.Tv,
-          label = "NMCTV",
-      ),
+                    selected = selectedTab == AppScreenTab.Series,
+                    onClick = { onTabSelected(AppScreenTab.Series) },
+                    icon = Icons.Default.Tv,
+                    label = stringResource(Res.string.compose_nav_series),
+                ),
                 FloatingNavigationItem(
+                    selected = selectedTab == AppScreenTab.Tv,
+                    onClick = { onTabSelected(AppScreenTab.Tv) },
+                    icon = Icons.Default.Tv,
+                    label = stringResource(Res.string.compose_nav_tv),
+                ),
+                FloatingNavigationItem(
+                    selected = selectedTab == AppScreenTab.Nmctv,
+                    onClick = { onTabSelected(AppScreenTab.Nmctv) },
+                    icon = Icons.Default.Tv,
+                    label = stringResource(Res.string.compose_nav_nmctv),
+                ),
+FloatingNavigationItem(
                     selected = selectedTab == AppScreenTab.Settings,
                     onClick = { onTabSelected(AppScreenTab.Settings) },
                     label = stringResource(if (isDesktop) Res.string.compose_nav_settings else Res.string.compose_nav_profile),
@@ -199,16 +211,28 @@ internal fun MainTabsDestination(
                             contentDescription = stringResource(Res.string.compose_nav_search),
                         )
                         NavItem(
-                            selected = selectedTab == AppScreenTab.Library,
-                            onClick = { onTabSelected(AppScreenTab.Library) },
+                            selected = selectedTab == AppScreenTab.Movies,
+                            onClick = { onTabSelected(AppScreenTab.Movies) },
                             icon = Res.drawable.sidebar_library,
-                            contentDescription = stringResource(Res.string.compose_nav_library),
+                            contentDescription = stringResource(Res.string.compose_nav_movies),
+                        )
+                        NavItem(
+                            selected = selectedTab == AppScreenTab.Series,
+                            onClick = { onTabSelected(AppScreenTab.Series) },
+                            icon = Icons.Default.Tv,
+                            contentDescription = stringResource(Res.string.compose_nav_series),
+                        )
+                        NavItem(
+                            selected = selectedTab == AppScreenTab.Tv,
+                            onClick = { onTabSelected(AppScreenTab.Tv) },
+                            icon = Icons.Default.Tv,
+                            contentDescription = stringResource(Res.string.compose_nav_tv),
                         )
                         NavItem(
                   selected = selectedTab == AppScreenTab.Nmctv,
                   onClick = { onTabSelected(AppScreenTab.Nmctv) },
                   icon = Icons.Default.Tv,
-                  contentDescription = "NMCTV",
+                  contentDescription = stringResource(Res.string.compose_nav_nmctv),
               )
                         NavItem(
                             selected = selectedTab == AppScreenTab.Settings,

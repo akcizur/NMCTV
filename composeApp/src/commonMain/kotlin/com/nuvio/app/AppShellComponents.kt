@@ -81,6 +81,7 @@ import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.HomeScreen
+import com.nuvio.app.features.home.FilteredCatalogScreen
 import com.akcizur.nmctv.ui.NmctvHomeScreen
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryItem
@@ -279,6 +280,21 @@ internal fun AppTabHost(
                 )
             }
 
+            AppScreenTab.Movies -> FilteredCatalogScreen(
+                group = "movies", title = stringResource(Res.string.compose_nav_movies),
+                modifier = contentModifier, onCatalogClick = actions.onCatalogClick,
+                onPosterClick = actions.onPosterClick, onPosterLongClick = actions.onPosterLongClick,
+            )
+            AppScreenTab.Series -> FilteredCatalogScreen(
+                group = "series", title = stringResource(Res.string.compose_nav_series),
+                modifier = contentModifier, onCatalogClick = actions.onCatalogClick,
+                onPosterClick = actions.onPosterClick, onPosterLongClick = actions.onPosterLongClick,
+            )
+            AppScreenTab.Tv -> FilteredCatalogScreen(
+                group = "tv", title = stringResource(Res.string.compose_nav_tv),
+                modifier = contentModifier, onCatalogClick = actions.onCatalogClick,
+                onPosterClick = actions.onPosterClick, onPosterLongClick = actions.onPosterLongClick,
+            )
             AppScreenTab.Library -> {
                 LibraryScreen(
                     modifier = contentModifier,
@@ -915,33 +931,33 @@ internal fun DesktopHoverSidebar(
                     )
                 }
                 DesktopSidebarItem(
-                    id = "sidebar_library",
-                    label = stringResource(Res.string.compose_nav_library),
-                    selected = selectedTab == AppScreenTab.Library,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Library) },
-                ) { color ->
-                    Icon(
-                        painter = painterResource(Res.drawable.sidebar_library),
-                        contentDescription = stringResource(Res.string.compose_nav_library),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
-                }
+                    id = "sidebar_movies", label = stringResource(Res.string.compose_nav_movies),
+                    selected = selectedTab == AppScreenTab.Movies, expanded = sidebarExpanded,
+                    onClick = { selectTab(AppScreenTab.Movies) },
+                ) { color -> Icon(painter = painterResource(Res.drawable.sidebar_library),
+                    contentDescription = stringResource(Res.string.compose_nav_movies),
+                    modifier = Modifier.size(DesktopSidebarIconSize), tint = color) }
                 DesktopSidebarItem(
-          id = "sidebar_nmctv",
-          label = "NMCTV",
-          selected = selectedTab == AppScreenTab.Nmctv,
-          expanded = sidebarExpanded,
-          onClick = { selectTab(AppScreenTab.Nmctv) },
-      ) { color ->
-          Icon(
-              imageVector = Icons.Default.Tv,
-              contentDescription = "NMCTV",
-              modifier = Modifier.size(DesktopSidebarIconSize),
-              tint = color,
-          )
-      }
+                    id = "sidebar_series", label = stringResource(Res.string.compose_nav_series),
+                    selected = selectedTab == AppScreenTab.Series, expanded = sidebarExpanded,
+                    onClick = { selectTab(AppScreenTab.Series) },
+                ) { color -> Icon(imageVector = Icons.Default.Tv,
+                    contentDescription = stringResource(Res.string.compose_nav_series),
+                    modifier = Modifier.size(DesktopSidebarIconSize), tint = color) }
+                DesktopSidebarItem(
+                    id = "sidebar_tv", label = stringResource(Res.string.compose_nav_tv),
+                    selected = selectedTab == AppScreenTab.Tv, expanded = sidebarExpanded,
+                    onClick = { selectTab(AppScreenTab.Tv) },
+                ) { color -> Icon(imageVector = Icons.Default.Tv,
+                    contentDescription = stringResource(Res.string.compose_nav_tv),
+                    modifier = Modifier.size(DesktopSidebarIconSize), tint = color) }
+                DesktopSidebarItem(
+                    id = "sidebar_nmctv", label = stringResource(Res.string.compose_nav_nmctv),
+                    selected = selectedTab == AppScreenTab.Nmctv, expanded = sidebarExpanded,
+                    onClick = { selectTab(AppScreenTab.Nmctv) },
+                ) { color -> Icon(imageVector = Icons.Default.Tv,
+                    contentDescription = stringResource(Res.string.compose_nav_nmctv),
+                    modifier = Modifier.size(DesktopSidebarIconSize), tint = color) }
                 DesktopSidebarItem(
                     id = "sidebar_settings",
                     label = stringResource(Res.string.compose_settings_page_root),
