@@ -92,4 +92,36 @@ class CustomThemeColorsTest {
         assertEquals(120f, HsvColor.fromRgb(0x00FF00).hue)
         assertEquals(240f, HsvColor.fromRgb(0x0000FF).hue)
     }
+    @Test
+    fun lightAndDarkThemePalettesKeepAccentAndSwitchSurfaceColors() {
+        val base = ThemeColors.getColorPalette(AppTheme.GRAPHITE, CustomThemeColors.Default)
+        val dark = resolveThemePalette(base, darkTheme = true)
+        val light = resolveThemePalette(base, darkTheme = false)
+
+        assertEquals(base, dark)
+        assertEquals(base.secondary, light.secondary)
+        assertEquals(base.secondaryVariant, light.secondaryVariant)
+        assertEquals(Color(0xFFF4F5F7), light.background)
+        assertEquals(Color.White, light.backgroundElevated)
+        assertEquals(Color(0xFFE9EDF2), light.backgroundCard)
+        assertTrue(dark.background.luminance() < 0.1f)
+        assertTrue(light.background.luminance() > 0.9f)
+    }
+
+    @Test
+    fun materialColorSchemeUsesMatchingLightAndDarkSurfaces() {
+        val base = ThemeColors.getColorPalette(AppTheme.GRAPHITE, CustomThemeColors.Default)
+        val darkPalette = resolveThemePalette(base, darkTheme = true)
+        val lightPalette = resolveThemePalette(base, darkTheme = false)
+        val dark = buildColorScheme(darkPalette, darkTheme = true)
+        val light = buildColorScheme(lightPalette, darkTheme = false)
+
+        assertEquals(Color(0xFF0C0D0F), dark.background)
+        assertEquals(Color(0xFFF4F5F7), light.background)
+        assertEquals(Color(0xFFF5F7F8), dark.onSurface)
+        assertEquals(Color(0xFF171B22), light.onSurface)
+        assertEquals(Color.Black, buildColorScheme(darkPalette, amoled = true, darkTheme = true).background)
+        assertEquals(Color(0xFFF4F5F7), buildColorScheme(lightPalette, amoled = true, darkTheme = false).background)
+    }
+
 }
