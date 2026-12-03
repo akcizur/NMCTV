@@ -32,10 +32,14 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = {
-  themeColor: "#08090b",
-  colorScheme: "light dark",
-};
+export async function generateViewport(): Promise<Viewport> {
+  const cookieStore = await cookies();
+  const theme = resolveTheme(cookieStore.get("nmctv_theme")?.value);
+  return {
+    themeColor: theme === "light" ? "#f4f5f7" : "#08090b",
+    colorScheme: "light dark",
+  };
+}
 
 export default async function RootLayout({
   children,
