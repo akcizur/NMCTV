@@ -38,6 +38,8 @@ import nuvio.composeapp.generated.resources.settings_appearance_amoled_black
 import nuvio.composeapp.generated.resources.settings_appearance_amoled_description
 import nuvio.composeapp.generated.resources.settings_appearance_app_icon
 import nuvio.composeapp.generated.resources.settings_appearance_app_language
+import nuvio.composeapp.generated.resources.settings_appearance_mode
+import nuvio.composeapp.generated.resources.settings_appearance_mode_sheet_title
 import nuvio.composeapp.generated.resources.settings_appearance_app_language_restart_message
 import nuvio.composeapp.generated.resources.settings_appearance_app_language_restart_title
 import nuvio.composeapp.generated.resources.settings_appearance_app_language_sheet_title
@@ -55,6 +57,8 @@ internal fun LazyListScope.appearanceSettingsContent(
     appIconState: AppIconSettingsState,
     onAppIconSelected: (AppIconOption) -> Unit,
     onAppIconFailureDismissed: () -> Unit,
+    selectedAppearanceMode: AppAppearanceMode,
+    onAppearanceModeSelected: (AppAppearanceMode) -> Unit,
     selectedAppLanguage: AppLanguage,
     onAppLanguageSelected: (AppLanguage) -> Unit,
 ) {
@@ -73,6 +77,7 @@ internal fun LazyListScope.appearanceSettingsContent(
         }
     }
     item {
+        var showAppearanceModeSheet by remember { mutableStateOf(false) }
         var showLanguageSheet by remember { mutableStateOf(false) }
         var showLanguageRestartDialog by remember { mutableStateOf(false) }
         val layoutDirection = LocalLayoutDirection.current
@@ -82,6 +87,13 @@ internal fun LazyListScope.appearanceSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_appearance_mode),
+                    description = stringResource(selectedAppearanceMode.labelRes),
+                    isTablet = isTablet,
+                    onClick = { showAppearanceModeSheet = true },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_appearance_amoled_black),
                     description = stringResource(Res.string.settings_appearance_amoled_description),
@@ -119,6 +131,14 @@ internal fun LazyListScope.appearanceSettingsContent(
             }
         }
 
+        if (showAppearanceModeSheet) {
+            AppearanceModeBottomSheet(
+                selectedMode = selectedAppearanceMode,
+                onModeSelected = onAppearanceModeSelected,
+                onDismiss = { showAppearanceModeSheet = false },
+            )
+        }
+
         if (showLanguageSheet) {
             AppearanceLanguageBottomSheet(
                 selectedLanguage = selectedAppLanguage,
@@ -149,6 +169,65 @@ internal fun LazyListScope.appearanceSettingsContent(
                     showAppIconPicker = false
                 },
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppearanceModeBottomSheet(
+    selectedMode: AppAppearanceMode,
+    onModeSelected: (AppAppearanceMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+    val options = remember { AppAppearanceMode.entries.toList() }
+
+    NuvioModalBottomSheet(
+        onDismissRequest = {
+            coroutineScope.launch {
+                dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+            }
+        },
+        sheetState = sheetState,
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            item {
+                Text(
+                    text = stringResource(Res.string.settings_appearance_mode_sheet_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                )
+            }
+
+            items(options) { mode ->
+                NuvioBottomSheetActionRow(
+                    title = stringResource(mode.labelRes),
+                    selected = mode == selectedMode,
+                    onClick = {
+                        onModeSelected(mode)
+                        coroutineScope.launch {
+                            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+                        }
+                    },
+                    trailingContent = {
+                        if (mode == selectedMode) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = stringResource(Res.string.cd_selected),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 }
