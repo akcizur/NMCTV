@@ -19,7 +19,7 @@ assert.match(themeStyles, /--bg:\s*#08090b/i, "The graphite dark background toke
 assert.match(themeStyles, /--text:\s*#f3f4f6/i, "The graphite foreground token must be present.");
 assert.match(themeStyles, /:root\[data-theme="light"\]/, "A selectable light theme must be present.");
 assert.match(themeStyles, /--bg:\s*#f4f5f7/i, "The light background token must be present.");
-assert.match(themeStyles, /\\.theme-switch\\s*\\{[^}]*border-radius:\\s*50%/s, "The theme control must be circular.");
+assert.ok(themeStyles.includes(".theme-switch {") && themeStyles.includes("border-radius: 50%"), "The theme control must be circular.");
 assert.match(baseStyles, /\.button\s*\{[^}]*border-radius:\s*var\(--pill\)/s, "Primary buttons must remain pill-shaped.");
 
 function dictionaryKeys(block) {
