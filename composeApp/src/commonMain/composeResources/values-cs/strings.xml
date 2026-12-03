@@ -556,6 +556,11 @@
     <string name="settings_appearance_liquid_glass">Liquid Glass</string>
     <string name="settings_appearance_liquid_glass_description">Použít nativní lištu panelů pro iPhone na iOS 26 a novějších.</string>
     <string name="settings_appearance_poster_customization_description">Vyladit šířku karty a poloměr rohů.</string>
+    <string name="settings_appearance_mode">Vzhled aplikace</string>
+    <string name="settings_appearance_mode_sheet_title">Vyberte vzhled aplikace</string>
+    <string name="settings_appearance_mode_system">Podle zařízení</string>
+    <string name="settings_appearance_mode_light">Světlý</string>
+    <string name="settings_appearance_mode_dark">Tmavý</string>
     <string name="settings_appearance_section_display">ZOBRAZENÍ</string>
     <string name="settings_appearance_section_home">DOMŮ</string>
     <string name="settings_appearance_section_theme">MOTIV</string>
