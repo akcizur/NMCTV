@@ -223,6 +223,26 @@ assert.match(themeSource, /aria-pressed=\{theme === "light"\}/, "The light theme
 assert.match(themeSource, /aria-pressed=\{theme === "dark"\}/, "The dark theme state must be announced to assistive technology.");
 assert.match(dictionarySource, /aria-pressed=\{locale === "en"\}/, "The active language must be announced to assistive technology.");
 
+const themeStyles = await read("app/globals.css");
+assert.match(
+  themeStyles,
+  /:root\\[data-theme="light"\\]\\s*\\{[\\s\\S]*?--bg:\\s*#f4f5f7/,
+  "The light theme must define a complete page background palette.",
+);
+assert.match(themeStyles, /--bg:\\s*#08090b/, "The dark theme must keep its dark page background.");
+assert.match(themeSource, /meta\\[name="theme-color"\\]/, "Changing the theme must update the browser theme color.");
+assert.match(layout, /generateViewport/, "The initial browser theme color must follow the saved theme.");
+
+for (const path of [
+  "app/page.tsx",
+  "app/login/auth-form.tsx",
+  "app/workspace/workspace-client.tsx",
+]) {
+  const source = await read(path);
+  assert.match(source, /<LanguageSwitcher\\s*\\/>/, path + " must expose the language switcher.");
+  assert.match(source, /<ThemeSwitcher\\s*\\/>/, path + " must expose the theme switcher.");
+}
+
 process.stdout.write(
   "NMCTV locale tests passed: " + enKeys.length + " matching English/Czech keys, " +
   referenced.size + " UI references, " + nativeBaseKeyCount +
