@@ -111,7 +111,7 @@ jobs:
 
           New-Item -ItemType Directory -Force -Path $outDir, $portableDir | Out-Null
           Copy-Item -LiteralPath $installer.FullName -Destination (Join-Path $outDir "NMCTV-Setup-Windows-x64.exe") -Force
-          Copy-Item -LiteralPath $appDir -Destination $portableDir -Recurse -Force
+          Copy-Item -Path (Join-Path $appDir "*") -Destination $portableDir -Recurse -Force
 
           if (Test-Path $msiDir) {
             $msi = Get-ChildItem -LiteralPath $msiDir -Filter "*.msi" -File | Select-Object -First 1
