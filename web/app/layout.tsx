@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { LocaleProvider, type Locale } from "@/src/lib/i18n";
+import { ThemeProvider, type Theme } from "@/src/lib/theme";
 import "./globals.css";
+
+function resolveTheme(cookieValue: string | undefined): Theme {
+  return cookieValue === "light" ? "light" : "dark";
+}
 
 function resolveLocale(cookieValue: string | undefined, acceptLanguage: string | null): Locale {
   if (cookieValue === "cs" || cookieValue === "en") return cookieValue;
@@ -29,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = {
   themeColor: "#08090b",
-  colorScheme: "dark",
+  colorScheme: "light dark",
 };
 
 export default async function RootLayout({
@@ -37,9 +42,14 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
   const locale = resolveLocale(cookieStore.get("nmctv_locale")?.value, requestHeaders.get("accept-language"));
+  const theme = resolveTheme(cookieStore.get("nmctv_theme")?.value);
   return (
-    <html lang={locale}>
-      <body><LocaleProvider initialLocale={locale}>{children}</LocaleProvider></body>
+    <html lang={locale} data-theme={theme}>
+      <body>
+        <LocaleProvider initialLocale={locale}>
+          <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
+        </LocaleProvider>
+      </body>
     </html>
   );
 }
