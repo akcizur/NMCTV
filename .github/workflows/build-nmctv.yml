@@ -107,6 +107,7 @@ jobs:
         run: |
           ./gradlew --no-daemon :composeApp:desktopTest \
             --tests "com.nuvio.app.features.player.PlayerLiveEpgTest" \
-            --tests "com.nuvio.app.features.details.MetaDetailsParserTest"
+            --tests "com.nuvio.app.features.details.MetaDetailsParserTest" \
+            --tests "com.nuvio.app.core.ui.CustomThemeColorsTest"
       - name: Compile desktop target
         run: ./gradlew --no-daemon :composeApp:compileKotlinDesktop
