@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
@@ -46,23 +47,59 @@ val MaterialTheme.appTheme: AppTheme
 private fun contentColorFor(background: Color): Color =
     if (background.luminance() > 0.5f) Color(0xFF111111) else Color(0xFFF5F7F8)
 
-private fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = false) = darkColorScheme(
-    primary = palette.secondary,
-    onPrimary = palette.onSecondary,
-    primaryContainer = palette.focusBackground,
-    onPrimaryContainer = contentColorFor(palette.focusBackground),
-    secondary = palette.secondaryVariant,
-    onSecondary = palette.onSecondaryVariant,
-    background = if (amoled) Color.Black else palette.background,
-    onBackground = Color(0xFFF5F7F8),
-    surface = palette.backgroundElevated,
-    onSurface = Color(0xFFF5F7F8),
-    surfaceVariant = palette.backgroundCard,
-    onSurfaceVariant = Color(0xFF969CA3),
-    outline = Color(0xFF252A2A),
-    error = Color(0xFFE36A8A),
-    onError = Color(0xFFFCE5EC),
-)
+internal fun resolveThemePalette(palette: ThemeColorPalette, darkTheme: Boolean): ThemeColorPalette =
+    if (darkTheme) {
+        palette
+    } else {
+        palette.copy(
+            background = Color(0xFFF4F5F7),
+            backgroundElevated = Color.White,
+            backgroundCard = Color(0xFFE9EDF2),
+            focusBackground = Color(0xFFE5E8EE),
+        )
+    }
+
+internal fun buildColorScheme(
+    palette: ThemeColorPalette,
+    amoled: Boolean = false,
+    darkTheme: Boolean = true,
+) = if (darkTheme) {
+    darkColorScheme(
+        primary = palette.secondary,
+        onPrimary = palette.onSecondary,
+        primaryContainer = palette.focusBackground,
+        onPrimaryContainer = contentColorFor(palette.focusBackground),
+        secondary = palette.secondaryVariant,
+        onSecondary = palette.onSecondaryVariant,
+        background = if (amoled) Color.Black else palette.background,
+        onBackground = Color(0xFFF5F7F8),
+        surface = palette.backgroundElevated,
+        onSurface = Color(0xFFF5F7F8),
+        surfaceVariant = palette.backgroundCard,
+        onSurfaceVariant = Color(0xFF969CA3),
+        outline = Color(0xFF252A2A),
+        error = Color(0xFFE36A8A),
+        onError = Color(0xFFFCE5EC),
+    )
+} else {
+    lightColorScheme(
+        primary = palette.secondary,
+        onPrimary = palette.onSecondary,
+        primaryContainer = palette.focusBackground,
+        onPrimaryContainer = contentColorFor(palette.focusBackground),
+        secondary = palette.secondaryVariant,
+        onSecondary = palette.onSecondaryVariant,
+        background = palette.background,
+        onBackground = Color(0xFF171B22),
+        surface = palette.backgroundElevated,
+        onSurface = Color(0xFF171B22),
+        surfaceVariant = palette.backgroundCard,
+        onSurfaceVariant = Color(0xFF4E5661),
+        outline = Color(0xFF9AA3AE),
+        error = Color(0xFFB3261E),
+        onError = Color.White,
+    )
+}
 
 private val JetBrainsSans: FontFamily
     @Composable
@@ -222,11 +259,24 @@ fun NuvioTheme(
     customThemeColors: CustomThemeColors = CustomThemeColors.Default,
     content: @Composable () -> Unit,
 ) {
-    val palette = remember(appTheme, customThemeColors) {
+    val basePalette = remember(appTheme, customThemeColors) {
         ThemeColors.getColorPalette(appTheme, customThemeColors)
     }
-    val colorScheme = buildColorScheme(palette, amoled = amoled)
-    val tokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
+    val palette = remember(basePalette, darkTheme) {
+        resolveThemePalette(basePalette, darkTheme)
+    }
+    val effectiveAmoled = amoled && darkTheme
+    val colorScheme = buildColorScheme(
+        palette = palette,
+        amoled = effectiveAmoled,
+        darkTheme = darkTheme,
+    )
+    val tokens = defaultNuvioThemeTokens(
+        palette = palette,
+        amoled = effectiveAmoled,
+        colorScheme = colorScheme,
+        darkTheme = darkTheme,
+    )
 
     val density = LocalDensity.current
     val effectiveDesktopUiScale = if (isDesktop) {
