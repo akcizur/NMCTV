@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { LanguageSwitcher, useI18n } from "@/src/lib/i18n";
+import { ThemeSwitcher } from "@/src/lib/theme";
 
 const capabilities = [
   ["01", "landing.feature1Title", "landing.feature1Description"],
@@ -26,6 +27,7 @@ export default function HomePage() {
         </nav>
         <div className="topbar-actions">
           <LanguageSwitcher />
+          <ThemeSwitcher />
           <Link className="pill-button pill-button-light" href="/workspace">
             {t("nav.openWorkspace")} <span aria-hidden="true">↗</span>
           </Link>
